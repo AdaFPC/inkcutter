@@ -27,7 +27,7 @@ import time
 
 from .drivers import bluetooth_mac, find_cricut_port, open_transport
 from .locking import machine_lock, resolve_machine_key
-from .printers import Cancelled, CutJob, CutResult, ExploreAir2, Unloaded
+from .printers import Cancelled, CutJob, ExploreAir2, Unloaded
 from .wire import Session
 
 

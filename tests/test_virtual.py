@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from cricut_link import wire  # noqa: E402
 from cricut_link.drivers.virtual import VirtualTransport  # noqa: E402
-from cricut_link.printers import CutJob, CutResult, ExploreAir2, Unloaded  # noqa: E402
+from cricut_link.printers import CutJob, ExploreAir2  # noqa: E402
 from cricut_link.printers.explore_air2 import set_machine_state  # noqa: E402
 from cricut_link.wire import Session  # noqa: E402
 

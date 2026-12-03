@@ -104,7 +104,6 @@ class OpenStrokeOffsetTest(unittest.TestCase):
     silently offset as nothing."""
 
     def test_open_arc_with_area_gets_island_not_chord(self):
-        import math
 
         arc = [(2.0 + math.cos(i * 0.1), 2.0 + math.sin(i * 0.1))
                for i in range(31)]                # > pi: nonzero area, open

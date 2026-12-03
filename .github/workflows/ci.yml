@@ -26,6 +26,11 @@ jobs:
       - name: Byte-compile everything
         run: python -m compileall -q cricut_link tests
 
+      - name: Lint (ruff)
+        run: |
+          pip install ruff
+          ruff check .
+
       - name: Install inkex deps (ubuntu; enables the geometry tests)
         if: matrix.os == 'ubuntu-latest'
         run: |
