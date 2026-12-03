@@ -98,6 +98,7 @@ class CricutCut(inkex.EffectExtension):
         pars.add_argument("--unload", type=inkex.Boolean, default=False)
         pars.add_argument("--repeat", type=inkex.Boolean, default=True)
         pars.add_argument("--console", type=inkex.Boolean, default=False)
+        pars.add_argument("--cam", type=inkex.Boolean, default=False)
         pars.add_argument("--background", type=inkex.Boolean, default=True)
         pars.add_argument("--area", default="selection")
         pars.add_argument("--layer", default="")
@@ -143,6 +144,7 @@ class CricutCut(inkex.EffectExtension):
             "park": True,
             "repeat": bool(opts.repeat),
             "unload": bool(opts.unload),
+            "cam": bool(opts.cam),
             "polylines": geom.polylines,
             "mat": opts.mat,
             "summary": summary,

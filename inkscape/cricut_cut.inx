@@ -17,6 +17,7 @@
       <param name="unload" type="bool" gui-text="Eject mat as soon as the cut finishes">false</param>
       <param name="background" type="bool" gui-text="Run in the background (job window shows progress)">true</param>
       <param name="console" type="bool" gui-text="Debug: show the console instead of the job window">false</param>
+      <param name="cam" type="bool" gui-text="Live cut view (draws the head moving over the toolpath)">true</param>
     </page>
     <page name="geometry" gui-text="Geometry">
       <param name="area" type="optiongroup" appearance="combo" gui-text="Cut">

@@ -124,6 +124,10 @@ class ExploreAir2(Printer):
     preset_name = "explore_air2"
 
     def __init__(self, session, **kw):
+        # position_cb(x, y): sampled during the pacing gaps for live
+        # visualization (CricutCam). Costs one 0xB9 query per sample.
+        self.position_cb = kw.pop("position_cb", None)
+        self._samples = 0
         super().__init__(session, **kw)
         self.state_seen = None
         self._last_state_body = None
@@ -309,10 +313,25 @@ class ExploreAir2(Printer):
                     if self._pause() == "unload":
                         return "unload"
                 elif st.progress <= QUEUE_LOW:
+                    self._sample_position()
                     return None
                 # Load/Eject while cutting is ignored, like Design Space
             time.sleep(self.poll)
         raise Cancelled()
+
+    def _sample_position(self):
+        """Feed the live head position to CricutCam (best effort)."""
+        if self.position_cb is None:
+            return
+        self._samples += 1
+        if self._samples % 2:                 # every other refill cycle
+            return
+        try:
+            pos = self.session.position()
+            if pos:
+                self.position_cb(pos[0], pos[1])
+        except Exception:
+            pass
 
     def _wait(self, cond, what):
         self.log("waiting: %s" % what)
