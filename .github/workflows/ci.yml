@@ -26,6 +26,9 @@ jobs:
       - name: Byte-compile everything
         run: python -m compileall -q cricut_link tests
 
+      - name: Install inkex (enables the geometry tests)
+        run: pip install inkex
+
       - name: AES FIPS-197 self-test
         run: python cricut_link/aes.py
 

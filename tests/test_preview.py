@@ -8,10 +8,13 @@ import unittest
 sys.path.insert(0, r"C:\Program Files\Inkscape\share\inkscape\extensions")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import inkex                                                    # noqa: E402
+try:
+    import inkex                                                # noqa: F401
+    HAVE_INKEX = True
+except ImportError:                                             # pragma: no cover
+    HAVE_INKEX = False
+
 from cricut_link.geometry import extract                        # noqa: E402
-from cricut_link.preview import (add_preview_layer,             # noqa: E402
-                                 remove_preview_layer)
 
 INK = "{http://www.inkscape.org/namespaces/inkscape}"
 SODI = "{http://sodipodi.sourceforge.net/DTD/sodipodi-0.0.dtd}"
@@ -34,6 +37,7 @@ def make_svg():
     return svg
 
 
+@unittest.skipUnless(HAVE_INKEX, "inkex not available")
 class PreviewTest(unittest.TestCase):
     def setUp(self):
         self.svg = make_svg()
