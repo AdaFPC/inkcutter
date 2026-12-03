@@ -172,6 +172,13 @@ class JobRunner:
             return True
         return False
 
+    def shutdown(self, timeout=5.0):
+        """Stop a running job and wait for the worker to unwind, so the
+        machine sees a controlled close instead of a mid-stream link drop."""
+        self.cancelled.set()
+        if self.thread and self.thread.is_alive():
+            self.thread.join(timeout)
+
     def state(self):
         info = {
             "phase": self.phase,
@@ -191,6 +198,10 @@ class InkCutterServer:
 
     # -- dispatch ------------------------------------------------------------
     def handle(self, msg):
+        if not isinstance(msg, dict):
+            # JSON-RPC requests are objects; 5 / "x" / null / arrays arrive
+            # from broken or hostile clients and must not kill the loop
+            return self._error(None, -32600, "not a JSON object")
         method = msg.get("method", "")
         msg_id = msg.get("id")
         try:
@@ -396,20 +407,31 @@ def _ensure_inkex():
 
 def main():
     server = InkCutterServer(log=lambda m: print(m, file=sys.stderr, flush=True))
-    for raw in sys.stdin:
-        raw = raw.strip()
-        if not raw:
-            continue
-        try:
-            msg = json.loads(raw)
-        except ValueError:
-            continue
-        reply = server.handle(msg)
-        if reply is not None:
-            sys.stdout.write(json.dumps(reply) + "\n")
-            sys.stdout.flush()
-        if msg.get("method") == "exit":
-            return 0
+    try:
+        for raw in sys.stdin:
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                msg = json.loads(raw)
+            except ValueError:
+                bad = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": "parse error"},
+                }
+                sys.stdout.write(json.dumps(bad) + "\n")
+                sys.stdout.flush()
+                continue
+            reply = server.handle(msg)
+            if reply is not None:
+                sys.stdout.write(json.dumps(reply) + "\n")
+                sys.stdout.flush()
+            if isinstance(msg, dict) and msg.get("method") == "exit":
+                return 0
+    finally:
+        # never leave the daemon job thread mid-stream behind the exit
+        server.jobs.shutdown()
     return 0
 
 

@@ -139,5 +139,25 @@ class McpServerTest(unittest.TestCase):
             {"jsonrpc": "2.0", "method": "notifications/initialized"}))
 
 
+class MalformedInputTest(unittest.TestCase):
+    """A broken client must not kill the stdio loop (handle() used msg.get
+    before any type check, so json.loads("5") crashed the server)."""
+
+    def setUp(self):
+        self.server = InkCutterServer()
+
+    def test_non_object_json_is_rejected_not_raised(self):
+        for bad in (5, "hello", None, [1, 2]):
+            reply = self.server.handle(bad)
+            self.assertEqual(reply["error"]["code"], -32600)
+
+    def test_stdin_garbage_gets_parse_error_reply(self):
+        proc = __import__("subprocess").run(
+            [sys.executable, "-m", "cricut_link.mcp_server"],
+            input="this is not json\n", capture_output=True, text=True,
+            timeout=30, cwd=os.path.join(os.path.dirname(__file__), ".."))
+        self.assertIn("-32700", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
