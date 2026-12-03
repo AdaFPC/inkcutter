@@ -10,6 +10,7 @@ A job is a plain dict/JSON:
       "park": true,
       "repeat": true,        # blink Load/Eject when done; Go repeats
       "unload": false,       # eject the mat as soon as the cut finishes
+      "cam": false,          # stream head positions into the status file
       "polylines": [[[x, y], ...], ...]   # page inches, top-left origin
     }
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 
 from .drivers import bluetooth_mac, find_cricut_port, open_transport
@@ -34,8 +36,23 @@ def load_job(path):
         return json.load(fh)
 
 
-def run_job(job, log=print, progress=None, cancelled=None, control=None,
-            position_cb=None):
+def _pause_if_interactive():
+    """Hold a real console open for a human; no-op when detached or captured.
+
+    The exception type when stdin is unusable varies by host: EOFError when
+    closed, RuntimeError under pythonw, OSError under test capture.
+    """
+    try:
+        if sys.stdin is None or not sys.stdin.isatty():
+            return
+        input("Press Enter to close.")
+    except (EOFError, OSError, RuntimeError, ValueError):
+        pass
+
+
+def run_job(
+    job, log=print, progress=None, cancelled=None, control=None, position_cb=None
+):
     """Connect, handshake, cut. Returns a CutResult, raises on failure.
 
     ``control`` is an optional callable returning a pending UI action
@@ -61,13 +78,22 @@ def run_job(job, log=print, progress=None, cancelled=None, control=None,
         unload=bool(job.get("unload", False)),
     )
 
-    log("pressure %d, offset %.3f in, %d polylines%s"
-        % (cut_job.pressure, offset, len(polylines),
-           ", repeat after cut" if cut_job.repeat else ""))
+    log(
+        "pressure %d, offset %.3f in, %d polylines%s"
+        % (
+            cut_job.pressure,
+            offset,
+            len(polylines),
+            ", repeat after cut" if cut_job.repeat else "",
+        )
+    )
 
     port = job.get("port", "auto")
-    if (not port or str(port).lower() == "auto") and find_cricut_port("auto") is None \
-            and bluetooth_mac() is None:
+    if (
+        (not port or str(port).lower() == "auto")
+        and find_cricut_port("auto") is None
+        and bluetooth_mac() is None
+    ):
         raise RuntimeError(
             "no Cricut found. Pair the machine (Bluetooth) or plug in USB, "
             "then check `python -m cricut_link.probe list`."
@@ -80,9 +106,14 @@ def run_job(job, log=print, progress=None, cancelled=None, control=None,
         with open_transport(port) as transport:
             log("driver: %s" % transport.name)
             session = Session(transport, log=log)
-            printer = ExploreAir2(session, log=log, progress=progress,
-                                  cancelled=cancelled or (lambda: False),
-                                  control=control, position_cb=position_cb)
+            printer = ExploreAir2(
+                session,
+                log=log,
+                progress=progress,
+                cancelled=cancelled or (lambda: False),
+                control=control,
+                position_cb=position_cb,
+            )
             result = printer.execute(cut_job)
     return result
 
@@ -115,17 +146,22 @@ def main(job_path):
 
     position_cb = None
     if job.get("cam"):
-        position_cb = lambda x, y: status.update(x=round(x, 4), y=round(y, 4))
+
+        def position_cb(x, y):
+            status.update(x=round(x, 4), y=round(y, 4))
 
     try:
-        result = run_job(job, log=log, progress=progress, cancelled=cancelled,
-                         control=control.read, position_cb=position_cb)
+        result = run_job(
+            job,
+            log=log,
+            progress=progress,
+            cancelled=cancelled,
+            control=control.read,
+            position_cb=position_cb,
+        )
         status.close(phase="done", result=str(result))
         print("\n%s" % ("Cut finished." if result.cuts else "Finished."))
-        try:
-            input("Press Enter to close.")
-        except EOFError:
-            pass
+        _pause_if_interactive()
         return 0
     except (Unloaded, Cancelled):
         status.close(phase="stopped", error="stopped")
@@ -138,10 +174,8 @@ def main(job_path):
     except Exception as exc:
         status.close(phase="failed", error=str(exc))
         import traceback
+
         traceback.print_exc()
         print("\nERROR: %s" % exc)
-        try:
-            input("Press Enter to close.")
-        except EOFError:
-            pass
+        _pause_if_interactive()
         return 1
