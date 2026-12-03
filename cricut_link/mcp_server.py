@@ -340,18 +340,20 @@ class InkCutterServer:
         if not os.path.exists(path):
             raise ValueError("file not found: %s" % path)
         pressure = int(args["pressure"])
+        if not 1 <= pressure <= 400:
+            raise ValueError("pressure %d outside 1..400" % pressure)
         svg = _load_svg(path)
         geom = extract(svg, area=args.get("area", "page"), order="optimize")
         if not geom.polylines:
             return "nothing to cut"
-        if not geom.fits(args.get("mat", "12x12")):
+        if not geom.fits("12x12"):
             return (
                 "REFUSED: artwork %.3f x %.3f in does not fit the mat's "
                 "usable area %s"
                 % (
                     geom.bbox[2] - geom.bbox[0],
                     geom.bbox[3] - geom.bbox[1],
-                    MAT_SIZES.get("12x12"),
+                    MAT_SIZES["12x12"],
                 )
             )
         job = {
