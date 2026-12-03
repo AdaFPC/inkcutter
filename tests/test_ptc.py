@@ -14,6 +14,7 @@ try:
 except ImportError:                                             # pragma: no cover
     HAVE_INKEX = False
 
+from cricut_link.geometry import extract                        # noqa: E402
 from cricut_link.ptc import (NestError, build_pair, nest,       # noqa: E402
                              ruler_segments)
 

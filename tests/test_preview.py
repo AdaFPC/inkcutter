@@ -15,6 +15,8 @@ except ImportError:                                             # pragma: no cov
     HAVE_INKEX = False
 
 from cricut_link.geometry import extract                        # noqa: E402
+from cricut_link.preview import (add_preview_layer,             # noqa: E402
+                                 remove_preview_layer)
 
 INK = "{http://www.inkscape.org/namespaces/inkscape}"
 SODI = "{http://sodipodi.sourceforge.net/DTD/sodipodi-0.0.dtd}"
