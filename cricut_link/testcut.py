@@ -14,6 +14,7 @@ import sys
 import time
 
 from .drivers import find_cricut_port, open_transport
+from .locking import machine_lock
 from .printers import CutJob, Cancelled, ExploreAir2, Unloaded
 from .wire import Session
 
@@ -54,32 +55,35 @@ def cmd_run(args):
 
     machine = geometry(args)
     t0 = time.time()
-    transport = open_transport(pref)
-    with transport:
-        print("[%6.2fs] driver: %s" % (time.time() - t0, transport.name))
-        session = Session(transport)
-        printer = ExploreAir2(
-            session,
-            log=lambda m: print("[%6.2fs] %s" % (time.time() - t0, m), flush=True))
-        job = CutJob(
-            polylines=machine,
-            pressure=args.pressure,
-            wait_mat=not args.manual,
-            wait_go=not args.manual,
-            repeat=args.repeat,
-            unload=args.unload,
-        )
-        try:
-            result = printer.execute(job)
-            print("[%6.2fs] DONE - %s" % (time.time() - t0, result))
-        except (Unloaded, Cancelled, KeyboardInterrupt) as exc:
-            print("\nstopped (%s)" % exc)
-            printer.abort_and_lights_off()
-            return 130
-        except Exception as exc:
-            print("ERROR: %s" % exc)
-            printer.abort_and_lights_off()
-            return 1
+    # same per-machine lock as every other spawn point - a test cut must
+    # not race a UI/MCP job on the same machine
+    with machine_lock(pref, wait_seconds=10, log=print):
+        transport = open_transport(pref)
+        with transport:
+            print("[%6.2fs] driver: %s" % (time.time() - t0, transport.name))
+            session = Session(transport)
+            printer = ExploreAir2(
+                session,
+                log=lambda m: print("[%6.2fs] %s" % (time.time() - t0, m), flush=True))
+            job = CutJob(
+                polylines=machine,
+                pressure=args.pressure,
+                wait_mat=not args.manual,
+                wait_go=not args.manual,
+                repeat=args.repeat,
+                unload=args.unload,
+            )
+            try:
+                result = printer.execute(job)
+                print("[%6.2fs] DONE - %s" % (time.time() - t0, result))
+            except (Unloaded, Cancelled, KeyboardInterrupt) as exc:
+                print("\nstopped (%s)" % exc)
+                printer.abort_and_lights_off()
+                return 130
+            except Exception as exc:
+                print("ERROR: %s" % exc)
+                printer.abort_and_lights_off()
+                return 1
     return 0
 
 
