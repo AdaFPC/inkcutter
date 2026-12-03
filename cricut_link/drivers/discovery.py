@@ -1,9 +1,15 @@
-"""Find a Cricut on this Windows box. No port is opened during discovery."""
+"""Find a Cricut on this machine. No port is opened during discovery.
+
+Windows: PnP/CIM via PowerShell (USB VID 0x20D3, or the paired machine's
+BTHENUM entry). POSIX: /dev/serial/by-id and ttyUSB/ttyACM, with udevadm for
+vendor detection and bluetoothctl for the paired MAC.
+"""
 
 from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import winreg
 
 CRICUT_VID = 0x20D3
@@ -17,7 +23,14 @@ _cache = None
 
 
 def list_com_ports():
-    """Active COM ports from the registry: [(port, device), ...]."""
+    """Active serial endpoints as (name, description) pairs."""
+    if sys.platform == "win32":
+        return _list_com_ports_windows()
+    from .posix_serial import candidate_ports
+    return [(p, "serial device") for p in candidate_ports()]
+
+
+def _list_com_ports_windows():
     ports = []
     try:
         key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
@@ -39,8 +52,10 @@ def list_com_ports():
 
 
 def pnp_table():
-    """COMxx -> (friendly name, instance id) via CIM. Best effort."""
+    """COMxx -> (friendly name, instance id) via CIM. Windows only."""
     global _cache
+    if sys.platform != "win32":
+        return {}
     if _cache is not None:
         return _cache
     ps = (
@@ -70,34 +85,53 @@ def pnp_table():
 
 
 def is_cricut_port(com):
-    name, devid = pnp_table().get(str(com).upper(), ("", ""))
-    blob = (name + " " + devid).upper()
-    return ("20D3" in blob) or (BT_VID_PID.upper() in blob) or ("CRICUT" in blob)
+    if sys.platform == "win32":
+        name, devid = pnp_table().get(str(com).upper(), ("", ""))
+        blob = (name + " " + devid).upper()
+        return ("20D3" in blob) or (BT_VID_PID.upper() in blob) or ("CRICUT" in blob)
+    from .posix_serial import is_cricut_device
+    return is_cricut_device(str(com))
 
 
 def find_cricut_port(preferred="auto"):
-    """Return a COM port name, or None. ``preferred`` may be a port name."""
+    """Return a serial endpoint, or None. ``preferred`` may be a port name."""
     if preferred and str(preferred).lower() not in ("", "auto"):
-        return str(preferred).upper()
+        return str(preferred)
 
-    table = pnp_table()
-    for com in table:
-        if is_cricut_port(com):
-            return com
+    if sys.platform == "win32":
+        for com in pnp_table():
+            if is_cricut_port(com):
+                return com
 
     ports = [c for c, _ in list_com_ports()]
+    flagged = [c for c in ports if is_cricut_port(c)]
+    if len(flagged) == 1:
+        return flagged[0]
     if len(ports) == 1:
         return ports[0]
     return None
 
 
 def bluetooth_mac():
-    """MAC of the paired Cricut, if Windows knows one."""
-    for _com, (_name, devid) in pnp_table().items():
-        m = _MAC_RE.search(devid)
-        if m:
-            mac = m.group(1).upper()
-            return ":".join(mac[i:i + 2] for i in range(0, 12, 2))
+    """MAC of the paired Cricut, if the OS knows one."""
+    if sys.platform == "win32":
+        for _com, (_name, devid) in pnp_table().items():
+            m = _MAC_RE.search(devid)
+            if m:
+                mac = m.group(1).upper()
+                return ":".join(mac[i:i + 2] for i in range(0, 12, 2))
+        return None
+    try:
+        out = subprocess.run(["bluetoothctl", "devices"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        if "cricut" in line.lower():
+            m = _MAC.search(line)
+            if m:
+                mac = m.group(1).upper()
+                return ":".join(mac[i:i + 2] for i in range(0, 12, 2))
     return None
 
 
@@ -107,9 +141,9 @@ def looks_like_mac(text):
 
 def describe_ports():
     lines = []
-    table = pnp_table()
+    table = pnp_table() if sys.platform == "win32" else {}
     for com, dev in list_com_ports():
-        name, _devid = table.get(com.upper(), ("", ""))
+        name, _devid = table.get(com.upper(), ("", "")) if table else ("", dev)
         tag = "  <-- Cricut" if is_cricut_port(com) else ""
-        lines.append("%-6s %-22s %s%s" % (com, dev, name, tag))
+        lines.append("%-24s %s%s" % (com, name or dev, tag))
     return lines
