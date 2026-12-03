@@ -32,10 +32,7 @@ OP_SET_MACHINE = 0x30
 OP_GEOMETRY = 0x31
 OP_SPEED = 0xA1
 OP_ORIENT_BLADE = 0x76
-P31 = bytes.fromhex(
-    "400000003ecccccd400000003ecccccd"
-    "40400000421a666640400000421a6666"
-)
+P31 = bytes.fromhex("400000003ecccccd400000003ecccccd40400000421a666640400000421a6666")
 SPEED = [
     bytes.fromhex("00610000012c"),
     bytes.fromhex("00860000012c"),
@@ -43,7 +40,7 @@ SPEED = [
     bytes.fromhex("008300000096"),
 ]
 PARK = (4.0, 0.0)
-VECTORS_PER_FRAME = 13          # what fits in one 128-byte encrypted block
+VECTORS_PER_FRAME = 13  # what fits in one 128-byte encrypted block
 MAX_FRAME_ATTEMPTS = 300
 
 # The machine buffers whatever we stream and executes it at its own pace; the
@@ -52,17 +49,17 @@ MAX_FRAME_ATTEMPTS = 300
 # frames and refilling only when the queue is nearly empty is what makes a
 # Go press pause the head within a couple of seconds - a deep queue would
 # keep cutting for tens of seconds.
-FRAME_VECTORS = 4               # vectors per 0x43 frame while streaming
-QUEUE_LOW = 2                   # refill the queue when it drains this far
+FRAME_VECTORS = 4  # vectors per 0x43 frame while streaming
+QUEUE_LOW = 2  # refill the queue when it drains this far
 
 # --- interface bits ---
-BUTTON_GO = 0x02                # Go/Pause pressed (latched; cleared by 0x71)
-BUTTON_LOAD = 0x04              # Load/Eject pressed (observed live, 5 s hold)
-LIGHT_MAT = 0x10                # mat loaded
+BUTTON_GO = 0x02  # Go/Pause pressed (latched; cleared by 0x71)
+BUTTON_LOAD = 0x04  # Load/Eject pressed (observed live, 5 s hold)
+LIGHT_MAT = 0x10  # mat loaded
 
 LIGHT_LOAD_BLINK = (0x46, 0x20)  # blinking load prompt / "done"
-LIGHT_GO_BLINK = (0x02, 0x08)    # blinking Go prompt / "paused"
-LIGHT_GO_SOLID = (0x02, 0x04)    # Go solid - running
+LIGHT_GO_BLINK = (0x02, 0x08)  # blinking Go prompt / "paused"
+LIGHT_GO_SOLID = (0x02, 0x04)  # Go solid - running
 LIGHT_BUSY = (0x01, 0x01)
 LIGHT_OFF = (0x46, 0x00)
 
@@ -95,7 +92,7 @@ def park_frame() -> bytes:
 
 def chunk(entries, size=VECTORS_PER_FRAME):
     """Batch entries into full frames (used by tools/tests, not by streaming)."""
-    return [b"".join(entries[i:i + size]) for i in range(0, len(entries), size)]
+    return [b"".join(entries[i : i + size]) for i in range(0, len(entries), size)]
 
 
 @dataclass
@@ -148,8 +145,9 @@ class ExploreAir2(Printer):
             return body, None
         st = None
         if len(body) >= 6 and body[0] == wire.OP_INTERFACE_STATE:
-            st = MachineState(lights=body[1], buttons=body[2],
-                              progress=body[4], dial=body[5])
+            st = MachineState(
+                lights=body[1], buttons=body[2], progress=body[4], dial=body[5]
+            )
             self.state_seen = st
         if body != self._last_state_body:
             self._last_state_body = body
@@ -176,13 +174,16 @@ class ExploreAir2(Printer):
         """(pressure, label, passes) for the current dial position, or None."""
         try:
             from .. import materials
+
             data = materials.load(self.preset_name)
             dial = self.session.dial()
             if dial is None:
                 return None
-            return (materials.pressure_for_dial(data, dial),
-                    materials.label_for_dial(data, dial),
-                    materials.passes_for_dial(data, dial))
+            return (
+                materials.pressure_for_dial(data, dial),
+                materials.label_for_dial(data, dial),
+                materials.passes_for_dial(data, dial),
+            )
         except Exception:
             return None
 
@@ -258,7 +259,11 @@ class ExploreAir2(Printer):
             # a fresh session per cut, like Design Space
             self.session.handshake(log=self.log)
 
-        result.position = self.position()
+        # one live position read-out; on a dead link the job still completes
+        try:
+            result.position = self.position()
+        except Exception:
+            result.position = None
         self.log("job complete: %s" % result)
         return result
 
@@ -277,8 +282,10 @@ class ExploreAir2(Printer):
             self._ui_pause()
 
     def _ui_pause(self):
-        self.log("paused from the job window - Go on the machine or Resume "
-                 "in the window to continue")
+        self.log(
+            "paused from the job window - Go on the machine or Resume "
+            "in the window to continue"
+        )
         self.lights(*LIGHT_GO_BLINK)
         while not self.cancelled():
             action = self.control() if self.control else None
@@ -287,7 +294,7 @@ class ExploreAir2(Printer):
             if action == "resume":
                 break
             st = self.state()
-            if st and st.go_pressed:              # the machine button too
+            if st and st.go_pressed:  # the machine button too
                 self.clear_buttons()
                 break
             time.sleep(self.poll)
@@ -324,7 +331,7 @@ class ExploreAir2(Printer):
         if self.position_cb is None:
             return
         self._samples += 1
-        if self._samples % 2:                 # every other refill cycle
+        if self._samples % 2:  # every other refill cycle
             return
         try:
             pos = self.session.position()
@@ -340,7 +347,7 @@ class ExploreAir2(Printer):
             body, st = self._state_raw()
             if not body:
                 misses += 1
-                if misses % 25 == 0:            # link went quiet; resync
+                if misses % 25 == 0:  # link went quiet; resync
                     try:
                         self.session.machine_status(800)
                     except Exception:
@@ -415,19 +422,23 @@ class ExploreAir2(Printer):
         raise RuntimeError("machine kept dropping %s" % label)
 
     def _cut(self, job: CutJob):
-        self.session.abort()                       # reset cut state, as Design Space does
+        self.session.abort()  # reset cut state, as Design Space does
         self.lights(*LIGHT_BUSY)
 
         self._enc(OP_ENDDRAW, b"\x00\x00\x00", "EndDraw")
-        self._enc(OP_SET_MACHINE, set_machine_state(job.pressure),
-                  "SetMachineState p=%d" % job.pressure)
+        self._enc(
+            OP_SET_MACHINE,
+            set_machine_state(job.pressure),
+            "SetMachineState p=%d" % job.pressure,
+        )
         self._enc(OP_GEOMETRY, P31, "geometry 0x31")
         for i, sp in enumerate(SPEED):
             self._enc(OP_SPEED, sp, "speed 0xA1[%d]" % i)
         self._enc(OP_BEGINDRAW, b"\x00\x00\x00", "BeginDraw")
         self._enc(OP_ENDDRAW, b"\x00\x00\x00", "EndDraw")
-        self._enc(OP_ORIENT_BLADE, bytes.fromhex("0000003e00000080"),
-                  "OrientBlade", 3000)
+        self._enc(
+            OP_ORIENT_BLADE, bytes.fromhex("0000003e00000080"), "OrientBlade", 3000
+        )
         self._enc(OP_BEGINDRAW, b"\x00\x00\x00", "BeginDraw")
 
         entries = vector_entries(job.polylines)
@@ -446,10 +457,12 @@ class ExploreAir2(Printer):
                 raise Unloaded()
 
             take = min(FRAME_VECTORS, total - sent)
-            body = b"".join(entries[sent:sent + take])
+            body = b"".join(entries[sent : sent + take])
             last_fifo = self._send_frame(
-                body, "MultiDrawVector %d/%d" % (sent // FRAME_VECTORS + 1, frames),
-                last_fifo)
+                body,
+                "MultiDrawVector %d/%d" % (sent // FRAME_VECTORS + 1, frames),
+                last_fifo,
+            )
             sent += take
             self.progress(sent // FRAME_VECTORS, frames)
 
