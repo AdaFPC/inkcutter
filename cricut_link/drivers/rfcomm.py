@@ -23,6 +23,7 @@ BTHPROTO_RFCOMM = 3
 SOL_SOCKET = 0xFFFF
 SO_RCVTIMEO = 0x1006
 SO_SNDTIMEO = 0x1005
+WSAEALREADY = 10022
 WSAEWOULDBLOCK = 10035
 WSAETIMEDOUT = 10060
 SD_BOTH = 2
@@ -112,13 +113,29 @@ class RfcommTransport(Transport):
             raise OSError("socket(AF_BTH) failed (error %d)" % ws2.WSAGetLastError())
 
         one = wintypes.DWORD(200)  # 200 ms receive timeout
-        ws2.setsockopt(
-            self.sock, SOL_SOCKET, SO_RCVTIMEO, ctypes.byref(one), ctypes.sizeof(one)
-        )
+        if (
+            ws2.setsockopt(
+                self.sock,
+                SOL_SOCKET,
+                SO_RCVTIMEO,
+                ctypes.byref(one),
+                ctypes.sizeof(one),
+            )
+            != 0
+        ):
+            self._fail_close("setsockopt(SO_RCVTIMEO)")
         snd = wintypes.DWORD(2000)
-        ws2.setsockopt(
-            self.sock, SOL_SOCKET, SO_SNDTIMEO, ctypes.byref(snd), ctypes.sizeof(snd)
-        )
+        if (
+            ws2.setsockopt(
+                self.sock,
+                SOL_SOCKET,
+                SO_SNDTIMEO,
+                ctypes.byref(snd),
+                ctypes.sizeof(snd),
+            )
+            != 0
+        ):
+            self._fail_close("setsockopt(SO_SNDTIMEO)")
 
         addr = SOCKADDR_BTH()
         addr.addressFamily = AF_BTH
@@ -129,15 +146,22 @@ class RfcommTransport(Transport):
             if ws2.connect(self.sock, ctypes.byref(addr), ctypes.sizeof(addr)) == 0:
                 break
             err = ws2.WSAGetLastError()
-            if err not in (WSAEWOULDBLOCK, WSAETIMEDOUT) or time.monotonic() > deadline:
-                ws2.closesocket(self.sock)
-                self.sock = 0
-                raise OSError(
-                    "RFCOMM connect to %s ch%d failed (error %d)"
-                    % (self.mac, channel, err)
-                )
+            if (
+                err not in (WSAEWOULDBLOCK, WSAEALREADY, WSAETIMEDOUT)
+                or time.monotonic() > deadline
+            ):
+                self._fail_close("connect to %s ch%d" % (self.mac, channel))
             time.sleep(0.2)
         time.sleep(0.2)
+
+    def _fail_close(self, where):
+        """One exit for every failed path: close the socket, then raise."""
+        err = ws2.WSAGetLastError()
+        try:
+            ws2.closesocket(self.sock)
+        finally:
+            self.sock = 0
+        raise OSError("RFCOMM %s failed (error %d)" % (where, err))
 
     def write(self, data: bytes):
         view = memoryview(bytes(data))
