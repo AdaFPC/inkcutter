@@ -1,7 +1,7 @@
 # InkCutter (cricut-ink)
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%"
+  <img src="https://raw.githubusercontent.com/AdaFPC/inkcutter/HEAD/assets/readme/hero.svg" width="100%"
        alt="Animated toolpath board: an ink drop and a comb of test strokes drawn in cut order on the 11.5 x 11.5 inch mat - red cut paths, blue dashed pen-up travel, blade starting from the park point at (4.0, 0.0).">
 </p>
 
@@ -76,8 +76,8 @@ The driver replicates how Design Space behaves on the machine's two buttons:
 | **Load/Eject** after finishing | Ejects the mat |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/ritual-dark.svg">
-  <img src="assets/readme/ritual-light.svg" width="100%"
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AdaFPC/inkcutter/HEAD/assets/readme/ritual-dark.svg">
+  <img src="https://raw.githubusercontent.com/AdaFPC/inkcutter/HEAD/assets/readme/ritual-light.svg" width="100%"
        alt="State flow of the button ritual: Job sent to Blinks LOAD to Blinks GO to CUTTING, with Go pausing to PAUSED and resuming, Load/Eject ejecting the mat (aborting when paused), and Go after the cut repeating it.">
 </picture>
 
@@ -96,8 +96,8 @@ Three layers, deliberately separated, plus a shared wire protocol:
 * The plugin never touches transports or opcodes.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/architecture-dark.svg">
-  <img src="assets/readme/architecture-light.svg" width="100%"
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AdaFPC/inkcutter/HEAD/assets/readme/architecture-dark.svg">
+  <img src="https://raw.githubusercontent.com/AdaFPC/inkcutter/HEAD/assets/readme/architecture-light.svg" width="100%"
        alt="Layer stack: Inkscape page feeds the plugin, which builds a job dict for the printer; the printer exchanges frames over the shared wire module with the byte drivers, which reach the Explore Air 2.">
 </picture>
 
