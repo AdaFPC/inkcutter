@@ -29,6 +29,7 @@ SD_BOTH = 2
 
 
 class SOCKADDR_BTH(ctypes.Structure):
+    _layout_ = "ms"  # Winsock struct; explicit since _pack_ is deprecated (3.19)
     _pack_ = 1
     _fields_ = [
         ("addressFamily", ctypes.c_ushort),
@@ -63,8 +64,13 @@ if sys.platform == "win32":
     ws2.recv.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
     ws2.closesocket.argtypes = [ctypes.c_size_t]
     ws2.setsockopt.restype = ctypes.c_int
-    ws2.setsockopt.argtypes = [ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
-                               ctypes.c_void_p, ctypes.c_int]
+    ws2.setsockopt.argtypes = [
+        ctypes.c_size_t,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    ]
     ws2.shutdown.restype = ctypes.c_int
     ws2.shutdown.argtypes = [ctypes.c_size_t, ctypes.c_int]
     ws2.WSAGetLastError.restype = ctypes.c_int
@@ -95,7 +101,8 @@ class RfcommTransport(Transport):
         if sys.platform != "win32":
             raise NotImplementedError(
                 "RFCOMM on this platform is tracked in issue #18 - use the "
-                "Bluetooth COM port, or plug in USB.")
+                "Bluetooth COM port, or plug in USB."
+            )
         _ensure_wsa()
         self.mac = mac.upper()
         self.channel = channel
@@ -104,17 +111,19 @@ class RfcommTransport(Transport):
         if self.sock in (0, ctypes.c_size_t(-1).value):
             raise OSError("socket(AF_BTH) failed (error %d)" % ws2.WSAGetLastError())
 
-        one = wintypes.DWORD(200)          # 200 ms receive timeout
-        ws2.setsockopt(self.sock, SOL_SOCKET, SO_RCVTIMEO,
-                       ctypes.byref(one), ctypes.sizeof(one))
+        one = wintypes.DWORD(200)  # 200 ms receive timeout
+        ws2.setsockopt(
+            self.sock, SOL_SOCKET, SO_RCVTIMEO, ctypes.byref(one), ctypes.sizeof(one)
+        )
         snd = wintypes.DWORD(2000)
-        ws2.setsockopt(self.sock, SOL_SOCKET, SO_SNDTIMEO,
-                       ctypes.byref(snd), ctypes.sizeof(snd))
+        ws2.setsockopt(
+            self.sock, SOL_SOCKET, SO_SNDTIMEO, ctypes.byref(snd), ctypes.sizeof(snd)
+        )
 
         addr = SOCKADDR_BTH()
         addr.addressFamily = AF_BTH
         addr.btAddr = mac_to_addr(mac)
-        addr.port = channel                # RFCOMM channel
+        addr.port = channel  # RFCOMM channel
         deadline = time.monotonic() + timeout_ms / 1000.0
         while True:
             if ws2.connect(self.sock, ctypes.byref(addr), ctypes.sizeof(addr)) == 0:
@@ -123,8 +132,10 @@ class RfcommTransport(Transport):
             if err not in (WSAEWOULDBLOCK, WSAETIMEDOUT) or time.monotonic() > deadline:
                 ws2.closesocket(self.sock)
                 self.sock = 0
-                raise OSError("RFCOMM connect to %s ch%d failed (error %d)"
-                              % (self.mac, channel, err))
+                raise OSError(
+                    "RFCOMM connect to %s ch%d failed (error %d)"
+                    % (self.mac, channel, err)
+                )
             time.sleep(0.2)
         time.sleep(0.2)
 
@@ -145,10 +156,10 @@ class RfcommTransport(Transport):
             if n > 0:
                 out += buf.raw[:n]
             elif n == 0:
-                break                      # peer closed
+                break  # peer closed
             elif ws2.WSAGetLastError() in (WSAETIMEDOUT, WSAEWOULDBLOCK):
                 if out:
-                    break                  # idle gap: reply is complete
+                    break  # idle gap: reply is complete
             else:
                 raise OSError("recv failed (error %d)" % ws2.WSAGetLastError())
         return bytes(out)
