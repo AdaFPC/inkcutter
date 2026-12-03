@@ -140,7 +140,7 @@ class CricutCut(inkex.EffectExtension):
         if opts.dryrun:
             from cricut_link.preview import add_preview_layer
 
-            add_preview_layer(self.svg, geom, offset=opts.offset, mat=opts.mat)
+            add_preview_layer(self.svg, geom, mat=opts.mat)
             _msg(summary, 0x40)
             return
 
@@ -159,7 +159,9 @@ class CricutCut(inkex.EffectExtension):
             "warnings": geom.warnings,
         }
         job_path = os.path.join(
-            _job_dir(), "job-%s.json" % time.strftime("%Y%m%d-%H%M%S")
+            _job_dir(),
+            "job-%s-%d-%s.json"
+            % (time.strftime("%Y%m%d-%H%M%S"), os.getpid(), os.urandom(3).hex()),
         )
         with open(job_path, "w", encoding="utf-8") as fh:
             json.dump(job, fh)

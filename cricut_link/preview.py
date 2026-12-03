@@ -26,6 +26,7 @@ TRAVEL_STROKE = "#2060e0"
 def _page_scale(svg):
     """(uu_per_in_x, uu_per_in_y, vb_x, vb_y) - inverse of geometry's mapping."""
     from .geometry import _page_scale
+
     ppux, ppuy, vbx, vby, _w, _h = _page_scale(svg)
     return (96.0 / ppux, 96.0 / ppuy, vbx, vby)
 
@@ -34,8 +35,12 @@ def _to_user(pt, sx, sy, vbx, vby):
     return ((pt[0] * sx) + vbx, (pt[1] * sy) + vby)
 
 
-def add_preview_layer(svg, geom, offset=0.25, mat="12x12"):
-    """Insert the preview layer; replaces any previous preview layer."""
+def add_preview_layer(svg, geom, mat="12x12"):
+    """Insert the preview layer; replaces any previous preview layer.
+
+    Geometry is already in page inches and the page origin maps onto the
+    mat margin by construction, so no offset argument is needed here.
+    """
     import inkex
 
     remove_preview_layer(svg)
@@ -44,8 +49,9 @@ def add_preview_layer(svg, geom, offset=0.25, mat="12x12"):
     layer = svg.add(inkex.Group())
     layer.set("{http://www.inkscape.org/namespaces/inkscape}groupmode", "layer")
     layer.set("{http://www.inkscape.org/namespaces/inkscape}label", PREVIEW_LABEL)
-    layer.set("{http://sodipodi.sourceforge.net/DTD/sodipodi-0.0.dtd}insensitive",
-              "true")
+    layer.set(
+        "{http://sodipodi.sourceforge.net/DTD/sodipodi-0.0.dtd}insensitive", "true"
+    )
 
     # mat printable area
     w, h = MAT_SIZES.get(mat, MAT_SIZES["12x12"])
@@ -54,8 +60,12 @@ def add_preview_layer(svg, geom, offset=0.25, mat="12x12"):
     rect.set("y", str(vby))
     rect.set("width", str(w * sx))
     rect.set("height", str(h * sy))
-    rect.style = {"fill": "none", "stroke": MAT_STROKE,
-                  "stroke-width": "1", "stroke-dasharray": "4,3"}
+    rect.style = {
+        "fill": "none",
+        "stroke": MAT_STROKE,
+        "stroke-width": "1",
+        "stroke-dasharray": "4,3",
+    }
     layer.add(rect)
 
     def path_element(d, stroke, dashed=False):
@@ -73,8 +83,7 @@ def add_preview_layer(svg, geom, offset=0.25, mat="12x12"):
     for pl in geom.polylines:
         pts = [_to_user(p, sx, sy, vbx, vby) for p in pl]
         if previous_end is not None:
-            d = d_template % (" ".join("%.3f,%.3f" % p for p in
-                                       (previous_end, pts[0])))
+            d = d_template % (" ".join("%.3f,%.3f" % p for p in (previous_end, pts[0])))
             path_element(d, TRAVEL_STROKE, dashed=True)
         d = d_template % (" ".join("%.3f,%.3f" % p for p in pts))
         path_element(d, CUT_STROKE)
@@ -86,11 +95,13 @@ def add_preview_layer(svg, geom, offset=0.25, mat="12x12"):
 def remove_preview_layer(svg):
     """Drop any existing preview layer (by label prefix)."""
     for layer in list(svg):
-        if (isinstance(layer, inkex_group())
-                and (layer.get("inkscape:label") or "").startswith(PREVIEW_LABEL)):
+        if isinstance(layer, inkex_group()) and (
+            layer.get("inkscape:label") or ""
+        ).startswith(PREVIEW_LABEL):
             svg.remove(layer)
 
 
 def inkex_group():
     import inkex
+
     return inkex.Group
