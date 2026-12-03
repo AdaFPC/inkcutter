@@ -26,6 +26,10 @@ MAT_SIZES = {
 DEFAULT_OFFSET = 0.25
 DEFAULT_TOLERANCE = 0.002       # inches; ~0.05 mm chord error
 
+# Layers whose label starts with this are never cut (the toolpath preview
+# and other tool-generated layers live there).
+RESERVED_LAYER_PREFIX = "Cricut"
+
 
 @dataclass
 class Geometry:
@@ -70,12 +74,18 @@ def _in_layer(el, name):
 
 
 def _walk(container):
-    """Yield drawable objects, descending through layers but not groups."""
+    """Yield drawable objects, descending through layers but not groups.
+
+    Layers reserved for the tool (label starting with RESERVED_LAYER_PREFIX)
+    are skipped entirely - the preview must never cut itself.
+    """
     import inkex
     for child in container:
         if not isinstance(child, inkex.ShapeElement):
             continue
         if _is_layer(child):
+            if (_layer_label(child) or "").startswith(RESERVED_LAYER_PREFIX):
+                continue
             # items inside layer groups are separate objects
             yield from _walk(child)
         else:

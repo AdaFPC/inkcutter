@@ -121,6 +121,7 @@ class MachineState:
 class ExploreAir2(Printer):
     name = "Cricut Explore Air 2"
     machine_type = wire.MACHINE_TYPE_HELIUM2
+    preset_name = "explore_air2"
 
     def __init__(self, session, **kw):
         super().__init__(session, **kw)
@@ -166,6 +167,20 @@ class ExploreAir2(Printer):
             self.session.unload_mat()
         except Exception as exc:
             self.log("unload failed: %s" % exc)
+
+    def dial_material(self):
+        """(pressure, label, passes) for the current dial position, or None."""
+        try:
+            from .. import materials
+            data = materials.load(self.preset_name)
+            dial = self.session.dial()
+            if dial is None:
+                return None
+            return (materials.pressure_for_dial(data, dial),
+                    materials.label_for_dial(data, dial),
+                    materials.passes_for_dial(data, dial))
+        except Exception:
+            return None
 
     # ------------------------------------------------------------------ ritual
     def execute(self, job: CutJob) -> CutResult:
@@ -247,6 +262,35 @@ class ExploreAir2(Printer):
     def _prompt(self, text):
         self.log(text)
 
+    def _check_control(self):
+        """Honour the UI window: pause holds the stream, abort stops the job."""
+        if self.control is None:
+            return
+        action = self.control()
+        if action == "abort":
+            raise Cancelled("aborted from the job window")
+        if action == "pause":
+            self._ui_pause()
+
+    def _ui_pause(self):
+        self.log("paused from the job window - Go on the machine or Resume "
+                 "in the window to continue")
+        self.lights(*LIGHT_GO_BLINK)
+        while not self.cancelled():
+            action = self.control() if self.control else None
+            if action == "abort":
+                raise Cancelled("aborted from the job window")
+            if action == "resume":
+                break
+            st = self.state()
+            if st and st.go_pressed:              # the machine button too
+                self.clear_buttons()
+                break
+            time.sleep(self.poll)
+        self.clear_buttons()
+        self.lights(*LIGHT_GO_SOLID)
+        self.log("resumed")
+
     def _drain(self):
         """Wait until the machine's move queue has nearly emptied.
 
@@ -257,6 +301,7 @@ class ExploreAir2(Printer):
         Returns None to proceed, or "unload" if the user ejected while paused.
         """
         while not self.cancelled():
+            self._check_control()
             _body, st = self._state_raw()
             if st:
                 if st.go_pressed:
@@ -374,6 +419,7 @@ class ExploreAir2(Printer):
         while sent < total:
             if self.cancelled():
                 raise Cancelled()
+            self._check_control()
 
             # Refill only when the queue has nearly drained - this is where a
             # Go press becomes a fast pause instead of a long coast.

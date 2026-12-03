@@ -97,6 +97,7 @@ class CricutCut(inkex.EffectExtension):
         pars.add_argument("--wait", type=inkex.Boolean, default=True)
         pars.add_argument("--unload", type=inkex.Boolean, default=False)
         pars.add_argument("--repeat", type=inkex.Boolean, default=True)
+        pars.add_argument("--console", type=inkex.Boolean, default=False)
         pars.add_argument("--background", type=inkex.Boolean, default=True)
         pars.add_argument("--area", default="selection")
         pars.add_argument("--layer", default="")
@@ -129,6 +130,8 @@ class CricutCut(inkex.EffectExtension):
         summary = _summary(geom, opts.mat, opts.offset, geom.warnings)
 
         if opts.dryrun:
+            from cricut_link.preview import add_preview_layer
+            add_preview_layer(self.svg, geom, offset=opts.offset, mat=opts.mat)
             _msg(summary, 0x40)
             return
 
@@ -159,15 +162,30 @@ class CricutCut(inkex.EffectExtension):
         self._run_foreground(job)
 
     def _spawn(self, job_path):
-        python = sys.executable or "python"
-        if python.lower().endswith("pythonw.exe"):
-            python = python[:-len("pythonw.exe")] + "python.exe"
+        python_dir = os.path.dirname(sys.executable or "python")
+        pythonw = os.path.join(python_dir, "pythonw.exe")
+        windowless = pythonw if os.path.exists(pythonw) else (sys.executable or "python")
         script = os.path.join(HERE, "cricut_cut_job.py")
-        subprocess.Popen(
-            [python, script, job_path],
-            cwd=HERE,
-            creationflags=0x00000010,  # CREATE_NEW_CONSOLE
-        )
+
+        if self.options.console:
+            # debug mode: visible console with the full log
+            python = windowless
+            if python.lower().endswith("pythonw.exe"):
+                python = python[:-len("pythonw.exe")] + "python.exe"
+            subprocess.Popen([python, script, job_path], cwd=HERE,
+                             creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+            return
+
+        # default: no console - the job writes a status file and a small
+        # window (cricut_link/ui.py) shows progress and pause/abort
+        subprocess.Popen([windowless, script, job_path], cwd=HERE,
+                         creationflags=0x08000000)      # CREATE_NO_WINDOW
+        ui_script = os.path.join(HERE, "cricut_link", "ui.py")
+        if not os.path.exists(ui_script):
+            ui_script = os.path.join(os.path.dirname(HERE), "cricut_link", "ui.py")
+        if os.path.exists(ui_script):
+            subprocess.Popen([windowless, ui_script, job_path], cwd=HERE,
+                             creationflags=0x08000000)
 
     def _run_foreground(self, job):
         from cricut_link.runner import run_job

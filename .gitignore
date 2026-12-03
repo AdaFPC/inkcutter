@@ -4,6 +4,9 @@
 # Project notes, captured traces and reverse-engineering material (local only)
 .docs/
 
+# Release artifacts
+dist/
+
 ### Linux ###
 *~
 

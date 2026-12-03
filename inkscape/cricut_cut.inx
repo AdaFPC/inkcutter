@@ -15,7 +15,8 @@
       <param name="wait" type="bool" gui-text="Wait for mat and Go button">true</param>
       <param name="repeat" type="bool" gui-text="When done, blink Load/Eject (Go repeats, Load unloads)">true</param>
       <param name="unload" type="bool" gui-text="Eject mat as soon as the cut finishes">false</param>
-      <param name="background" type="bool" gui-text="Run in a console window">true</param>
+      <param name="background" type="bool" gui-text="Run in the background (job window shows progress)">true</param>
+      <param name="console" type="bool" gui-text="Debug: show the console instead of the job window">false</param>
     </page>
     <page name="geometry" gui-text="Geometry">
       <param name="area" type="optiongroup" appearance="combo" gui-text="Cut">

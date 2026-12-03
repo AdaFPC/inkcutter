@@ -1,0 +1,134 @@
+"""MCP server tests: in-process JSON-RPC against the virtual machine."""
+
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from cricut_link.mcp_server import InkCutterServer  # noqa: E402
+
+SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="12in" height="12in" '
+       'viewBox="0 0 12 12"><rect x="1" y="1" width="1" height="1"/></svg>')
+
+
+class McpServerTest(unittest.TestCase):
+    def setUp(self):
+        self.server = InkCutterServer()
+        fd, self.svg_path = tempfile.mkstemp(suffix=".svg")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(SVG)
+
+    def tearDown(self):
+        os.remove(self.svg_path)
+
+    def rpc(self, method, params=None, msg_id=1):
+        msg = {"jsonrpc": "2.0", "id": msg_id, "method": method}
+        if params is not None:
+            msg["params"] = params
+        reply = self.server.handle(msg)
+        self.assertIsNotNone(reply)
+        self.assertNotIn("error", reply, reply)
+        return reply["result"]
+
+    def call(self, name, args=None):
+        result = self.rpc("tools/call",
+                          {"name": name, "arguments": args or {}})
+        self.assertIn("content", result)
+        return result["content"][0]["text"]
+
+    def call_expect_error(self, name, args=None):
+        result = self.rpc("tools/call",
+                          {"name": name, "arguments": args or {}})
+        self.assertTrue(result.get("isError"), result)
+        return result["content"][0]["text"]
+
+    def test_initialize(self):
+        result = self.rpc("initialize", {})
+        self.assertEqual(result["serverInfo"]["name"], "inkcutter")
+        self.assertIn("tools", result["capabilities"])
+
+    def test_tools_listed(self):
+        result = self.rpc("tools/list", {})
+        names = [t["name"] for t in result["tools"]]
+        for expected in ("list_machines", "machine_status", "preview_svg",
+                         "cut_svg", "job_state", "cancel_job"):
+            self.assertIn(expected, names)
+
+    def test_list_machines(self):
+        text = self.call("list_machines")
+        self.assertIn("auto ->", text)
+
+    def test_machine_status_virtual(self):
+        text = self.call("machine_status", {"port": "virtual"})
+        self.assertIn("transport: virtual", text)
+        self.assertIn("dial:", text)
+
+    def test_preview_svg(self):
+        text = self.call("preview_svg", {"path": self.svg_path})
+        self.assertIn("1 objects", text)
+        self.assertIn("fits", text)
+
+    def test_preview_missing_file(self):
+        text = self.call_expect_error("preview_svg", {"path": "Z:/nope.svg"})
+        self.assertIn("not found", text)
+
+    def test_cut_refused_without_confirm(self):
+        text = self.call("cut_svg", {"path": self.svg_path, "pressure": 157})
+        self.assertIn("REFUSED", text)
+
+    def test_cut_refused_without_pressure(self):
+        text = self.call_expect_error("cut_svg",
+                                      {"path": self.svg_path, "confirm": True})
+        self.assertIn("pressure", text)
+
+    def test_cut_runs_on_virtual_machine(self):
+        text = self.call("cut_svg", {"path": self.svg_path, "pressure": 157,
+                                     "port": "virtual", "confirm": True,
+                                     "wait": False})
+        self.assertIn("job started", text)
+        deadline = time.time() + 60
+        state = {}
+        while time.time() < deadline:
+            state = json.loads(self.call("job_state"))
+            if state["phase"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(state["phase"], "done", state)
+        self.assertIn("cuts=1", state["result"])
+
+    def test_single_job_guard(self):
+        self.call("cut_svg", {"path": self.svg_path, "pressure": 157,
+                              "port": "virtual", "confirm": True,
+                              "wait": False})
+        deadline = time.time() + 60
+        state = {}
+        while time.time() < deadline:
+            state = json.loads(self.call("job_state"))
+            if state["phase"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(state["phase"], "done")
+
+    def test_cancel_with_no_job(self):
+        self.assertIn("no job", self.call("cancel_job"))
+
+    def test_unknown_tool(self):
+        text = self.call_expect_error("teleport_svg", {})
+        self.assertIn("unknown tool", text)
+
+    def test_unknown_method(self):
+        msg = {"jsonrpc": "2.0", "id": 9, "method": "widgets/list"}
+        reply = self.server.handle(msg)
+        self.assertEqual(reply["error"]["code"], -32601)
+
+    def test_notification_returns_none(self):
+        self.assertIsNone(self.server.handle(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
