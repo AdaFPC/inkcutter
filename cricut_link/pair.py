@@ -13,9 +13,11 @@ unless you press Test.
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
+import threading
 
-from .control import status_path_for  # noqa: F401  (parity with ui.py)
 
 
 def collect_inventory():
@@ -33,15 +35,26 @@ def collect_inventory():
 
 
 def open_bluetooth_settings():
-    """OS-specific jump to the Bluetooth pairing UI."""
+    """OS-specific jump to the Bluetooth pairing UI.
+
+    Returns a label for what was opened, or None when nothing could be.
+    """
     if sys.platform == "win32":
         os.startfile("ms-settings:bluetooth")          # noqa: S606
         return "ms-settings:bluetooth"
     if sys.platform == "darwin":
-        os.system("open /System/Library/PreferencePanes/Bluetooth.prefPane")
-        return "Bluetooth.prefPane"
-    os.system("bluetoothctl discoverable on &")        # best effort on Linux
-    return "bluetoothctl"
+        rc = subprocess.run(
+            ["open", "/System/Library/PreferencePanes/Bluetooth.prefPane"],
+            capture_output=True).returncode
+        return "Bluetooth.prefPane" if rc == 0 else None
+    if shutil.which("bluetoothctl"):
+        # discoverable blocks without backgrounding; detach the process
+        # rather than hiding a shell operator in os.system
+        subprocess.Popen(["bluetoothctl", "discoverable", "on"],
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        return "bluetoothctl pairing mode"
+    return None
 
 
 def test_machine(target, log=None):
@@ -105,9 +118,20 @@ def run_window():
             refresh()
 
     def do_pair():
-        open_bluetooth_settings()
-        report.insert("end", "Opened the OS Bluetooth settings. Pair the "
-                             "machine there, then Refresh.\n")
+        try:
+            how = open_bluetooth_settings()
+        except Exception as exc:  # noqa: BLE001  - startfile can refuse
+            report.insert("end", "Could not open Bluetooth settings: %s\n\n"
+                                 % exc)
+            report.see("end")
+            return
+        if how:
+            report.insert("end", "Opened the OS Bluetooth settings (%s). "
+                                 "Pair the machine there, then Refresh.\n\n"
+                          % how)
+        else:
+            report.insert("end", "No Bluetooth settings UI found on this "
+                                 "system - pair it yourself, then Refresh.\n\n")
         report.see("end")
 
     def do_test():
@@ -124,8 +148,11 @@ def run_window():
             except Exception as exc:               # noqa: BLE001
                 text = "FAILED: %s" % exc
             state["busy"] = False
-            root.after(0, lambda: (report.insert("end", text + "\n\n"),
-                                   report.see("end")))
+            try:
+                root.after(0, lambda: (report.insert("end", text + "\n\n"),
+                                       report.see("end")))
+            except Exception:  # noqa: BLE001  - window closed mid-test
+                pass
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -140,7 +167,6 @@ def run_window():
     root.mainloop()
 
 
-import threading  # noqa: E402
 
 
 def main(argv=None):
