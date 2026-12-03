@@ -30,10 +30,10 @@ def _serial_class():
 
 
 def _rfcomm_class():
-    if sys.platform == "win32":
-        from .rfcomm import RfcommTransport
-        return RfcommTransport
-    from .rfcomm import RfcommTransport  # POSIX stub, see below
+    # The class itself refuses non-Windows construction (issue #18 tracks
+    # a POSIX implementation), so one import serves every platform.
+    from .rfcomm import RfcommTransport
+
     return RfcommTransport
 
 
@@ -67,6 +67,7 @@ def open_transport(preferred="auto"):
 
     if text.lower() == "virtual":
         from .virtual import VirtualTransport
+
         return VirtualTransport()
 
     if looks_like_mac(text):
@@ -80,18 +81,24 @@ def open_transport(preferred="auto"):
         try:
             return _serial_class()(port)
         except Exception:
-            pass                      # fall through to RFCOMM on Windows
+            pass  # fall through to RFCOMM on Windows
 
     mac = bluetooth_mac()
     if mac:
         return _rfcomm_class()(mac)
 
-    raise RuntimeError("no Cricut found: no serial port and no paired "
-                       "Bluetooth MAC")
+    raise RuntimeError("no Cricut found: no serial port and no paired Bluetooth MAC")
 
 
 __all__ = [
-    "Transport", "SerialTransport", "SerialError", "RfcommTransport",
-    "open_transport", "find_cricut_port", "bluetooth_mac", "list_com_ports",
-    "describe_ports", "looks_like_mac",
+    "Transport",
+    "SerialTransport",
+    "SerialError",
+    "RfcommTransport",
+    "open_transport",
+    "find_cricut_port",
+    "bluetooth_mac",
+    "list_com_ports",
+    "describe_ports",
+    "looks_like_mac",
 ]
