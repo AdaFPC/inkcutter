@@ -119,9 +119,18 @@ validation rejects typos loudly (pressure must be 1..400).
 
 ## Linux / macOS
 
-The core is portable and the virtual machine runs anywhere, but the serial
-and Bluetooth drivers are Windows-only today (#17, #18). Windows is the
-verified reference; POSIX drivers land with their own tests in CI.
+The core and the virtual machine run anywhere Python does, and the unit
+suite runs on Windows, Linux and macOS in CI. Driver reality:
+
+- **USB serial**: the Windows ctypes driver is the battle-tested path.
+  A POSIX termios driver (`cricut_link/drivers/posix_serial.py`) is in
+  main and covered by CI, but has never driven real hardware (#17).
+- **Bluetooth**: raw RFCOMM (channel 6) is Windows-only. On Linux and
+  macOS plug in USB, or bind your OS's own SPP serial port and pass it
+  as `--port`. Tracking: #18.
+
+Windows remains the verified reference until hardware checks land for
+the others; the virtual machine (`--port virtual`) works everywhere.
 
 ## Safety
 
