@@ -9,6 +9,7 @@ exchange. Neither commands motion.
 """
 
 import argparse
+import os
 import sys
 
 from .drivers import describe_ports, find_cricut_port, looks_like_mac, open_transport
@@ -21,7 +22,9 @@ def fmt_hex(b, n=24):
 
 def _port(args):
     pref = args.port or "auto"
-    if looks_like_mac(pref.replace("MAC:", "", 1) if pref.upper().startswith("MAC:") else pref):
+    if pref.upper().startswith("MAC:"):
+        pref = pref[4:]                      # strip case-insensitively
+    if looks_like_mac(pref):
         print("Transport: RFCOMM %s ch6" % pref)
     else:
         port = find_cricut_port(pref)
@@ -33,8 +36,9 @@ def _port(args):
 
 
 def open_session(pref):
-    transport = open_transport(pref)
-    return transport, Session(transport, kek_for_type(),
+    kek = kek_for_type()                     # compute before opening: on a
+    transport = open_transport(pref)         # bad machine type nothing leaks
+    return transport, Session(transport, kek,
                               log=lambda m: print("  [log] " + m))
 
 
@@ -99,7 +103,9 @@ def main(argv=None):
     try:
         args.func(args)
     except Exception as exc:
-        raise SystemExit("error: %s" % exc)
+        if os.environ.get("CRICUT_DEBUG"):
+            raise                            # full traceback when diagnosing
+        raise SystemExit("error: %s" % exc) from exc
     return 0
 
 
