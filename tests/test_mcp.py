@@ -11,6 +11,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from cricut_link.mcp_server import InkCutterServer  # noqa: E402
 
+try:
+    import inkex                                    # noqa: F401
+    HAVE_INKEX = True
+except ImportError:                                 # pragma: no cover
+    HAVE_INKEX = False
+
 SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="12in" height="12in" '
        'viewBox="0 0 12 12"><rect x="1" y="1" width="1" height="1"/></svg>')
 
@@ -67,6 +73,7 @@ class McpServerTest(unittest.TestCase):
         self.assertIn("transport: virtual", text)
         self.assertIn("dial:", text)
 
+    @unittest.skipUnless(HAVE_INKEX, "inkex not available")
     def test_preview_svg(self):
         text = self.call("preview_svg", {"path": self.svg_path})
         self.assertIn("1 objects", text)
@@ -85,6 +92,7 @@ class McpServerTest(unittest.TestCase):
                                       {"path": self.svg_path, "confirm": True})
         self.assertIn("pressure", text)
 
+    @unittest.skipUnless(HAVE_INKEX, "inkex not available")
     def test_cut_runs_on_virtual_machine(self):
         text = self.call("cut_svg", {"path": self.svg_path, "pressure": 157,
                                      "port": "virtual", "confirm": True,
@@ -100,6 +108,7 @@ class McpServerTest(unittest.TestCase):
         self.assertEqual(state["phase"], "done", state)
         self.assertIn("cuts=1", state["result"])
 
+    @unittest.skipUnless(HAVE_INKEX, "inkex not available")
     def test_single_job_guard(self):
         self.call("cut_svg", {"path": self.svg_path, "pressure": 157,
                               "port": "virtual", "confirm": True,

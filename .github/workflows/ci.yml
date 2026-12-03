@@ -26,11 +26,7 @@ jobs:
       - name: Byte-compile everything
         run: python -m compileall -q cricut_link tests
 
-      - name: Install inkex (enables the geometry tests; best effort)
-        if: matrix.os != 'ubuntu-latest'
-        run: pip install inkex || echo 'inkex unavailable - geometry tests will skip'
-
-      - name: Install inkex deps (ubuntu)
+      - name: Install inkex deps (ubuntu; enables the geometry tests)
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
