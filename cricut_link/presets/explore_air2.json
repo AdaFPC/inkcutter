@@ -1,0 +1,27 @@
+{
+  "machine": "explore_air2",
+  "machine_type": 10,
+  "comment": "Dial stops map to the wheel's printed materials. Pressures were recovered from interoperability notes (OpenCutter) and verified at dial 11/13. Odd stops are the labelled materials; even stops are the +/+ marks between them.",
+  "dial_stops": {
+    "1":  { "label": "Custom" },
+    "2":  { "label": "Paper +/Vinyl -", "pressure": 168 },
+    "3":  { "label": "Paper", "pressure": 157 },
+    "4":  { "label": "Paper +/Vinyl -", "pressure": 168 },
+    "5":  { "label": "Vinyl", "pressure": 180 },
+    "6":  { "label": "Vinyl +", "pressure": 191 },
+    "7":  { "label": "Iron-On", "pressure": 203 },
+    "8":  { "label": "Iron-On +", "pressure": 214 },
+    "9":  { "label": "Light Cardstock", "pressure": 226 },
+    "10": { "label": "Light Cardstock +", "pressure": 238 },
+    "11": { "label": "Cardstock", "pressure": 249 },
+    "12": { "label": "Cardstock +", "pressure": 261 },
+    "13": { "label": "Bonded Fabric", "pressure": 272 },
+    "14": { "label": "Bonded Fabric +", "pressure": 284 },
+    "15": { "label": "Poster Board", "pressure": 295 },
+    "16": { "label": "Poster Board +", "pressure": 307 }
+  },
+  "defaults": {
+    "pressure": 157,
+    "passes": 1
+  }
+}
