@@ -48,7 +48,7 @@ def _ensure_inkex():
     raise SystemExit("inkex not found; run this with Inkscape's bundled Python")
 
 
-def build_summary(geom):
+def build_summary(geom, offset=0.25):
     x0, y0, x1, y1 = geom.bbox
     return (
         "%d objects, %d contours, %d points\n"
@@ -68,11 +68,11 @@ def build_summary(geom):
             y1,
             x1 - x0,
             y1 - y0,
-            x0 + 0.25,
-            x1 + 0.25,
-            y0 + 0.25,
-            y1 + 0.25,
-            0.25,
+            x0 + offset,
+            x1 + offset,
+            y0 + offset,
+            y1 + offset,
+            offset,
         )
     )
 
@@ -85,7 +85,8 @@ def do_preview(path, offset=0.25):
     if not geom.polylines:
         _show("Nothing to cut in:\n%s" % path, error=True)
         return 1
-    text = "Cricut preview: %s\n\n%s" % (os.path.basename(path), build_summary(geom))
+    text = "Cricut preview: %s\n\n%s" % (os.path.basename(path),
+                                         build_summary(geom, offset))
     if geom.warnings:
         text += "\n\n" + "\n".join("- " + w for w in geom.warnings)
     if not geom.fits("12x12"):
@@ -103,7 +104,12 @@ def do_cut(path, offset=0.25, pressure=None):
         _show("Nothing to cut in:\n%s" % path, error=True)
         return 1
     if pressure is None:
-        pressure = int(os.environ.get("CRICUT_DEFAULT_PRESSURE", "157"))
+        raw = os.environ.get("CRICUT_DEFAULT_PRESSURE", "157")
+        try:
+            pressure = int(raw)
+        except ValueError:
+            _show("bad CRICUT_DEFAULT_PRESSURE value: %r" % raw, error=True)
+            return 2
 
     job = {
         "port": "auto",
@@ -115,11 +121,14 @@ def do_cut(path, offset=0.25, pressure=None):
         "unload": False,
         "polylines": geom.polylines,
         "mat": "12x12",
-        "summary": build_summary(geom),
+        "summary": build_summary(geom, offset),
     }
     job_dir = os.path.join(tempfile.gettempdir(), "cricut_ink")
     os.makedirs(job_dir, exist_ok=True)
-    job_path = os.path.join(job_dir, "job-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
+    # pid + random suffix: a per-second name would collide and clobber
+    job_path = os.path.join(
+        job_dir, "job-%s-%d-%s.json"
+        % (time.strftime("%Y%m%d-%H%M%S"), os.getpid(), os.urandom(3).hex()))
     with open(job_path, "w", encoding="utf-8") as fh:
         json.dump(job, fh)
 
