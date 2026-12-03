@@ -159,5 +159,31 @@ class MalformedInputTest(unittest.TestCase):
         self.assertIn("-32700", proc.stdout)
 
 
+class ProtocolNegotiationTest(unittest.TestCase):
+    """initialize must echo a supported protocolVersion and fall back to
+    ours for unknown ones - the server previously hard-answered one value
+    and never looked at the client's request."""
+
+    def setUp(self):
+        self.server = InkCutterServer()
+
+    def _init(self, params=None):
+        msg = {"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+        if params is not None:
+            msg["params"] = params
+        return self.server.handle(msg)["result"]["protocolVersion"]
+
+    def test_supported_version_is_echoed(self):
+        self.assertEqual(self._init({"protocolVersion": "2024-11-05"}),
+                         "2024-11-05")
+
+    def test_unknown_version_falls_back_to_ours(self):
+        self.assertEqual(self._init({"protocolVersion": "2099-01-01"}),
+                         "2024-11-05")
+
+    def test_missing_params_defaults(self):
+        self.assertEqual(self._init(None), "2024-11-05")
+
+
 if __name__ == "__main__":
     unittest.main()

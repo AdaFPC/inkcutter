@@ -41,6 +41,18 @@ for _p in (HERE, os.path.dirname(HERE)):
 
 SERVER_INFO = {"name": "inkcutter", "version": "0.3.0"}
 PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05",)
+
+
+def negotiate_protocol(requested):
+    """MCP negotiation: echo the client's request when we support it,
+    otherwise answer with our version so the client can decide whether
+    to continue. Only our own framing is claimed as supported until a
+    newer revision is verified against real clients."""
+    if requested in SUPPORTED_PROTOCOL_VERSIONS:
+        return requested
+    return SUPPORTED_PROTOCOL_VERSIONS[0]
+
 
 TOOLS = [
     {
@@ -206,10 +218,13 @@ class InkCutterServer:
         msg_id = msg.get("id")
         try:
             if method == "initialize":
+                params = msg.get("params") or {}
                 return self._result(
                     msg_id,
                     {
-                        "protocolVersion": PROTOCOL_VERSION,
+                        "protocolVersion": negotiate_protocol(
+                            params.get("protocolVersion")
+                        ),
                         "capabilities": {"tools": {}},
                         "serverInfo": SERVER_INFO,
                     },
