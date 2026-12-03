@@ -97,6 +97,31 @@ class BoxAndAssemblyTest(unittest.TestCase):
         outlines, _ = weed_polylines([square], 0.1, box=False, per_shape=False)
         self.assertEqual(len(outlines), 0)
 
+class OpenStrokeOffsetTest(unittest.TestCase):
+    """Closure is structural, not area-based: open arcs with a shoelace
+    area must get a two-sided island (old code offset them as closed,
+    drawing a phantom chord), and straight multi-point strokes were
+    silently offset as nothing."""
+
+    def test_open_arc_with_area_gets_island_not_chord(self):
+        import math
+
+        arc = [(2.0 + math.cos(i * 0.1), 2.0 + math.sin(i * 0.1))
+               for i in range(31)]                # > pi: nonzero area, open
+        self.assertNotEqual(arc[0], arc[-1])
+        outlines, _ = weed_polylines([arc], 0.1)
+        self.assertEqual(len(outlines), 2)        # island + weeding box
+        island = outlines[0]
+        self.assertEqual(island[0], island[-1])   # island itself is closed
+        rs = [math.hypot(x - 2.0, y - 2.0) for x, y in island]  # r=1 arc
+        self.assertLess(min(rs), 1.0)             # covers inside edge
+        self.assertGreater(max(rs), 1.0)          # and outside edge
+
+    def test_straight_multiline_gets_outline(self):
+        line = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+        outlines, _ = weed_polylines([line], 0.1, box=False)
+        self.assertEqual(len(outlines), 1)        # old code: zero outlines
+
 
 if __name__ == "__main__":
     unittest.main()
