@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="396" viewBox="0 0 1200 396" role="img" aria-labelledby="rtitle rdesc">
+  <title id="rtitle">The button ritual, replicated exactly</title>
+  <desc id="rdesc">A sent job makes the machine blink Load until it sees the mat, then blink Go. Pressing Go cuts. Go while cutting pauses; the queued vectors drain and the head stops within seconds; Go resumes. Load/Eject while paused aborts. When the last vector lands the machine blinks Load/Eject; Go repeats the same cut, and Load/Eject ejects the mat.</desc>
+  <defs>
+    <marker id="rarr-m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#59636e"/></marker>
+    <marker id="rarr-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker>
+    <marker id="rarr-c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#cf222e"/></marker>
+  </defs>
+  <style>text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; } .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }</style>
+  <g id="states">
+    <rect x="36" y="96" width="136" height="84" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+    <text x="104" y="132" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">Job sent</text>
+    <text class="mono" x="104" y="158" text-anchor="middle" fill="#59636e" font-size="18">handshake ok</text>
+    <rect x="212" y="96" width="160" height="84" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+    <text x="292" y="132" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">Blinks LOAD</text>
+    <text class="mono" x="292" y="158" text-anchor="middle" fill="#59636e" font-size="18">until mat grips</text>
+    <rect x="412" y="96" width="140" height="84" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+    <text x="482" y="132" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">Blinks GO</text>
+    <text class="mono" x="482" y="158" text-anchor="middle" fill="#59636e" font-size="18">waiting</text>
+    <rect x="590" y="96" width="160" height="84" rx="12" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+    <text x="670" y="132" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">CUTTING</text>
+    <text class="mono" x="670" y="158" text-anchor="middle" fill="#59636e" font-size="18">streaming</text>
+    <rect x="800" y="96" width="220" height="84" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+    <text x="910" y="132" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">Blinks LOAD/EJECT</text>
+    <text class="mono" x="910" y="158" text-anchor="middle" fill="#59636e" font-size="18">all vectors done</text>
+    <rect x="590" y="234" width="160" height="84" rx="12" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+    <text x="670" y="270" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">PAUSED</text>
+    <text class="mono" x="670" y="296" text-anchor="middle" fill="#59636e" font-size="18">queue drained</text>
+    <rect x="212" y="234" width="170" height="84" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+    <text x="297" y="270" text-anchor="middle" fill="#1f2328" font-size="21" font-weight="600">Eject mat</text>
+    <text class="mono" x="297" y="296" text-anchor="middle" fill="#59636e" font-size="18">abort if paused</text>
+  </g>
+  <g id="edges">
+    <path d="M 172 138 L 208 138" fill="none" stroke="#59636e" stroke-width="1.8" marker-end="url(#rarr-m)"/>
+    <text class="mono" x="190" y="124" text-anchor="middle" fill="#59636e" font-size="18" font-weight="600">mat?</text>
+    <path d="M 372 138 L 408 138" fill="none" stroke="#59636e" stroke-width="1.8" marker-end="url(#rarr-m)"/>
+    <text class="mono" x="390" y="124" text-anchor="middle" fill="#59636e" font-size="18" font-weight="600">seen</text>
+    <path d="M 552 138 L 586 138" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#rarr-t)"/>
+    <text class="mono" x="569" y="124" text-anchor="middle" fill="#0969da" font-size="18" font-weight="600">Go</text>
+    <path d="M 750 138 L 796 138" fill="none" stroke="#59636e" stroke-width="1.8" marker-end="url(#rarr-m)"/>
+    <text class="mono" x="773" y="124" text-anchor="middle" fill="#59636e" font-size="18" font-weight="600">done</text>
+    <path d="M 630 180 L 630 230" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#rarr-t)"/>
+    <text class="mono" x="686" y="196" text-anchor="middle" fill="#0969da" font-size="18" font-weight="600">Go</text>
+    <path d="M 690 230 L 690 180" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#rarr-t)"/>
+    <text class="mono" x="640" y="218" text-anchor="middle" fill="#0969da" font-size="18" font-weight="600">Go</text>
+    <path d="M 586 276 L 386 276" fill="none" stroke="#cf222e" stroke-width="1.8" marker-end="url(#rarr-c)"/>
+    <text class="mono" x="486" y="264" text-anchor="middle" fill="#cf222e" font-size="18" font-weight="600">Load/Eject</text>
+    <path d="M 900 92 Q 800 58 700 92" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#rarr-t)"/>
+    <text class="mono" x="800" y="52" text-anchor="middle" fill="#0969da" font-size="18" font-weight="600">Go</text>
+    <path d="M 830 180 C 830 368, 292 372, 292 322" fill="none" stroke="#cf222e" stroke-width="1.8" marker-end="url(#rarr-c)"/>
+    <text class="mono" x="560" y="340" text-anchor="middle" fill="#cf222e" font-size="18" font-weight="600">Load/Eject</text>
+  </g>
+  <text class="mono" x="36" y="386" fill="#59636e" font-size="18">pause = flow control: refills stop when the queue drains (~2 vectors)</text>
+</svg>
