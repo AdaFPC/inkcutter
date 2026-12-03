@@ -89,6 +89,9 @@ def checksum(data: bytes) -> int:
 
 
 def plain_frame(op: int, payload: bytes = b"") -> bytes:
+    if len(payload) > 0x7E:
+        # a header byte >= 0x80 would read as an encrypted frame
+        raise ValueError("plaintext frame payload too long: %d > 126" % len(payload))
     return bytes([1 + len(payload), op]) + payload
 
 
@@ -96,7 +99,7 @@ def enc_frame(op: int, payload: bytes, key: bytes) -> bytes:
     core = plain_frame(op, payload)
     padded = (len(core) // 16 + 1) * 16
     inner = bytearray(padded)
-    inner[:len(core)] = core
+    inner[: len(core)] = core
     inner[-1] = checksum(core)
     ct = ecb_encrypt(bytes(inner), key)
     return bytes([0x80 | (padded & 0x7F)]) + ct
@@ -144,7 +147,7 @@ class Session:
             return b""
         u = unescape(raw)
         n = body_len(u[0])
-        return u[1:1 + n]
+        return u[1 : 1 + n]
 
     def machine_status(self, wait_ms=1000):
         return self.query(OP_MACHINE_STATUS, b"\x00\x00\x00", wait_ms)
@@ -184,7 +187,7 @@ class Session:
         last = None
         for attempt in range(1, attempts + 1):
             try:
-                self.machine_status(800)   # resync the machine's frame parser
+                self.machine_status(800)  # resync the machine's frame parser
             except Exception:
                 pass
             self.link.drain()
@@ -201,8 +204,10 @@ class Session:
             key = self._read_new_aes_response()
             if key is not None:
                 self.key = key
-                log("NewAES handshake OK on attempt %d (session key %s...)"
-                    % (attempt, key[:4].hex()))
+                log(
+                    "NewAES handshake OK on attempt %d (session key %s...)"
+                    % (attempt, key[:4].hex())
+                )
                 return key
             last = RuntimeError("NewAES handshake did not complete")
             log("NewAES attempt %d failed" % attempt)
@@ -218,11 +223,13 @@ class Session:
             u = unescape(acc)
             i = u.find(b"\x30")
             if i >= 0 and len(u) - i >= 49:
-                plain = ecb_decrypt(u[i + 1:i + 49], self.kek)
+                plain = ecb_decrypt(u[i + 1 : i + 49], self.kek)
                 if plain[0] == 0x01:
                     return plain[1:33]
-                self._log("handshake block did not start with 0x01 "
-                          "(got %02x) - wrong KEK or stale bytes" % plain[0])
+                self._log(
+                    "handshake block did not start with 0x01 "
+                    "(got %02x) - wrong KEK or stale bytes" % plain[0]
+                )
         return None
 
     # -------------------------------------------------------------- encrypted
@@ -234,7 +241,7 @@ class Session:
         if not u:
             return b""
         n = body_len(u[0])
-        body = u[1:1 + n]
+        body = u[1 : 1 + n]
         if (u[0] & 0x80) and body and len(body) % 16 == 0:
             return ecb_decrypt(body, self.key)
         return body
