@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Cricut Cut</name>
+  <id>org.cricutink.cut</id>
+  <param name="tabs" type="notebook">
+    <page name="machine" gui-text="Machine">
+      <param name="hint_machine" type="description">Cuts the page at 1:1 on the mat. Nothing is re-cropped or rescaled; page (0,0) is the mat's grid corner.</param>
+      <param name="port" type="string" gui-text="Port">auto</param>
+      <param name="pressure" type="int" min="1" max="400" gui-text="Pressure">157</param>
+      <param name="mat" type="optiongroup" appearance="combo" gui-text="Mat">
+        <option value="12x12">12 x 12 in</option>
+        <option value="12x24">12 x 24 in</option>
+      </param>
+      <param name="offset" type="float" min="0" max="1" gui-text="Mat offset (in)">0.25</param>
+      <param name="wait" type="bool" gui-text="Wait for mat and Go button">true</param>
+      <param name="repeat" type="bool" gui-text="When done, blink Load/Eject (Go repeats, Load unloads)">true</param>
+      <param name="unload" type="bool" gui-text="Eject mat as soon as the cut finishes">false</param>
+      <param name="background" type="bool" gui-text="Run in a console window">true</param>
+    </page>
+    <page name="geometry" gui-text="Geometry">
+      <param name="area" type="optiongroup" appearance="combo" gui-text="Cut">
+        <option value="selection">Selected objects</option>
+        <option value="page">Whole page</option>
+      </param>
+      <param name="layer" type="string" gui-text="Only layer named (optional)"></param>
+      <param name="tolerance" type="float" min="0.0002" max="0.05" gui-text="Curve tolerance (in)">0.002</param>
+      <param name="order" type="optiongroup" appearance="combo" gui-text="Order">
+        <option value="optimize">Shortest travel</option>
+        <option value="document">Document order</option>
+      </param>
+      <param name="dryrun" type="bool" gui-text="Preview only (no machine)">false</param>
+    </page>
+  </param>
+  <effect>
+    <object-type>all</object-type>
+    <effects-menu>
+      <submenu name="Cricut"/>
+    </effects-menu>
+  </effect>
+  <script>
+    <command location="inx" interpreter="python">cricut_cut.py</command>
+  </script>
+</inkscape-extension>

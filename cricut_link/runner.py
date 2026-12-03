@@ -1,0 +1,108 @@
+"""Execute a cut job (as produced by the Inkscape extension).
+
+A job is a plain dict/JSON:
+
+    {
+      "port": "auto" | "COM4" | "AA:BB:CC:DD:EE:FF",
+      "pressure": 157,
+      "offset": 0.25,
+      "wait": true,          # wait for mat + Go button
+      "park": true,
+      "repeat": true,        # blink Load/Eject when done; Go repeats
+      "unload": false,       # eject the mat as soon as the cut finishes
+      "polylines": [[[x, y], ...], ...]   # page inches, top-left origin
+    }
+
+The runner picks a driver (serial or RFCOMM), builds the printer for the
+machine and hands it the job. It knows nothing about SVG.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+from .drivers import bluetooth_mac, find_cricut_port, open_transport
+from .printers import Cancelled, CutJob, CutResult, ExploreAir2, Unloaded
+from .wire import Session
+
+
+def load_job(path):
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def run_job(job, log=print, progress=None, cancelled=None):
+    """Connect, handshake, cut. Returns a CutResult, raises on failure."""
+    polylines = job.get("polylines") or []
+    if not polylines:
+        raise ValueError("job has no polylines")
+
+    offset = float(job.get("offset", 0.25))
+    machine = [[(x + offset, y + offset) for (x, y) in pl] for pl in polylines]
+
+    wait = bool(job.get("wait", True))
+    cut_job = CutJob(
+        polylines=machine,
+        pressure=int(job.get("pressure", 157)),
+        wait_mat=wait,
+        wait_go=wait,
+        park=bool(job.get("park", True)),
+        repeat=bool(job.get("repeat", True)),
+        unload=bool(job.get("unload", False)),
+    )
+
+    log("pressure %d, offset %.3f in, %d polylines%s"
+        % (cut_job.pressure, offset, len(polylines),
+           ", repeat after cut" if cut_job.repeat else ""))
+
+    port = job.get("port", "auto")
+    if (not port or str(port).lower() == "auto") and find_cricut_port("auto") is None \
+            and bluetooth_mac() is None:
+        raise RuntimeError(
+            "no Cricut found. Pair the machine (Bluetooth) or plug in USB, "
+            "then check `python -m cricut_link.probe list`."
+        )
+
+    with open_transport(port) as transport:
+        log("driver: %s" % transport.name)
+        session = Session(transport, log=log)
+        printer = ExploreAir2(session, log=log, progress=progress,
+                              cancelled=cancelled or (lambda: False))
+        result = printer.execute(cut_job)
+    return result
+
+
+def main(job_path):
+    """Console entry point: run a job file and keep errors visible."""
+    job = load_job(job_path)
+    started = time.time()
+
+    def log(msg):
+        print("[%7.2fs] %s" % (time.time() - started, msg), flush=True)
+
+    try:
+        result = run_job(job, log=log,
+                         progress=lambda d, t: print("  frame %d/%d" % (d, t), flush=True)
+                         if t > 1 else None)
+        print("\n%s" % ("Cut finished." if result.cuts else "Finished."))
+        try:
+            input("Press Enter to close.")
+        except EOFError:
+            pass
+        return 0
+    except (Unloaded, Cancelled):
+        print("\nStopped.")
+        return 130
+    except KeyboardInterrupt:
+        print("\nCancelled.")
+        return 130
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print("\nERROR: %s" % exc)
+        try:
+            input("Press Enter to close.")
+        except EOFError:
+            pass
+        return 1
