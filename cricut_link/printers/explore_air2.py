@@ -46,6 +46,12 @@ PARK = (4.0, 0.0)
 VECTORS_PER_FRAME = 13          # 13 * 9 + 2 header = 119 -> one 128-byte block
 MAX_FRAME_ATTEMPTS = 300
 
+# Pacing keeps the machine's move FIFO nearly empty so that a Go press pauses
+# the cut within about a frame instead of after the whole buffer drains.
+PACING_START = 0.4              # seconds between frames
+PACING_HIGH = 120               # fifo free slots: machine is keeping up
+PACING_LOW = 24                 # fifo free slots: buffer is filling
+
 # --- interface bits ---
 BUTTON_GO = 0x02                # Go/Pause pressed (latched; cleared by 0x71)
 BUTTON_LOAD = 0x08              # Load/Eject pressed (verify with cricut_link.watch)
@@ -115,16 +121,31 @@ class ExploreAir2(Printer):
     def __init__(self, session, **kw):
         super().__init__(session, **kw)
         self.state_seen = None
+        self._last_state_body = None
 
     # ------------------------------------------------------------- interface
     def state(self) -> MachineState:
-        body = self.session.interface_state()
+        return self._state_raw()[1]
+
+    def _state_raw(self):
+        """One 0x73 query; returns (raw body, state or None). Logs changes."""
+        try:
+            body = self.session.interface_state()
+        except Exception as exc:
+            body = b""
+            if self._last_state_body != b"error":
+                self._last_state_body = b"error"
+                self.log("  state: link error %s" % exc)
+            return body, None
+        st = None
         if len(body) >= 6 and body[0] == wire.OP_INTERFACE_STATE:
             st = MachineState(lights=body[1], buttons=body[2],
                               progress=body[4], dial=body[5])
             self.state_seen = st
-            return st
-        return None
+        if body != self._last_state_body:
+            self._last_state_body = body
+            self.log("  state %s" % (body.hex(" ") if body else "(no reply)"))
+        return body, st
 
     def lights(self, a, b):
         return self.session.set_lights(a, b)
@@ -198,6 +219,8 @@ class ExploreAir2(Printer):
             # done: blink Load/Eject, wait for the next decision
             self.lights(*LIGHT_LOAD_BLINK)
             self._prompt("done - Go cuts the same job again, Load/Eject unloads")
+            self.clear_buttons()
+            self._settle(2.0)
             action = self._wait(
                 lambda st: st.go_pressed or st.load_pressed,
                 "Go (repeat) or Load/Eject (unload)")
@@ -221,10 +244,36 @@ class ExploreAir2(Printer):
     def _prompt(self, text):
         self.log(text)
 
+    def _gap(self, delay):
+        """Wait between frames, honouring the buttons (pause = flow control)."""
+        deadline = time.monotonic() + delay
+        while not self.cancelled():
+            _body, st = self._state_raw()
+            if st and st.go_pressed:
+                self.clear_buttons()
+                if self._pause() == "unload":
+                    return "unload"
+                deadline = time.monotonic() + delay
+            # Load/Eject while cutting is ignored, like Design Space
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(self.poll)
+        raise Cancelled()
+
     def _wait(self, cond, what):
         self.log("waiting: %s" % what)
+        misses = 0
         while not self.cancelled():
-            st = self.state()
+            body, st = self._state_raw()
+            if not body:
+                misses += 1
+                if misses % 25 == 0:            # link went quiet; resync
+                    try:
+                        self.session.machine_status(800)
+                    except Exception:
+                        pass
+            else:
+                misses = 0
             if st and cond(st):
                 return "go" if st.go_pressed else "load"
             time.sleep(self.poll)
@@ -275,27 +324,25 @@ class ExploreAir2(Printer):
 
         frames = chunk(vector_entries(job.polylines))
         last_fifo = -1
-        paused = False
+        gap = PACING_START
         for i, body in enumerate(frames, 1):
             if self.cancelled():
                 raise Cancelled()
 
-            if not paused:
-                st = self.state()
-                if st and st.go_pressed:
-                    self.clear_buttons()
-                    paused = True
-                    action = self._pause()
-                    if action == "unload":
-                        raise Unloaded()
-                    paused = False
+            # The gap between frames is where a Go press becomes a pause.
+            if self._gap(gap) == "unload":
+                raise Unloaded()
 
-            need = len(body) // 9 + 2
-            if last_fifo >= 0 and last_fifo < need:
-                time.sleep(min(5.0, (need - last_fifo) * 0.1))
             last_fifo = self._send_frame(
                 body, "MultiDrawVector %d/%d" % (i, len(frames)), last_fifo)
             self.progress(i, len(frames))
+
+            # Adapt the pacing to how fast the machine drains its FIFO.
+            if last_fifo is not None and last_fifo >= 0:
+                if last_fifo >= PACING_HIGH:
+                    gap = max(0.05, gap * 0.7)
+                elif last_fifo <= PACING_LOW:
+                    gap = min(3.0, gap * 1.6)
 
         self._enc(OP_ENDDRAW, b"\x00\x00\x00", "EndDraw")
 
@@ -307,12 +354,26 @@ class ExploreAir2(Printer):
 
         self.log("job sent (%d frames)" % len(frames))
 
+    def _settle(self, timeout=2.0):
+        """Wait until the button bits read 0 (or timeout) so a stale latch or
+        duplicated frame cannot count as a fresh press."""
+        deadline = time.monotonic() + timeout
+        while not self.cancelled() and time.monotonic() < deadline:
+            _body, st = self._state_raw()
+            if st and not (st.buttons & (BUTTON_GO | BUTTON_LOAD)):
+                return True
+            time.sleep(self.poll)
+        return False
+
     def _pause(self):
         """Machine is starving; decide what the user wants next."""
         self.log("paused - Go resumes, Load/Eject unloads")
         self.lights(*LIGHT_GO_BLINK)
+        self.clear_buttons()
+        self._settle(2.0)
+
         while not self.cancelled():
-            st = self.state()
+            _body, st = self._state_raw()
             if st:
                 if st.go_pressed:
                     self.clear_buttons()
@@ -321,6 +382,7 @@ class ExploreAir2(Printer):
                     return "resume"
                 if st.load_pressed:
                     self.clear_buttons()
+                    self.log("load/eject pressed (buttons=0x%02x)" % st.buttons)
                     return "unload"
             time.sleep(self.poll)
         raise Cancelled()

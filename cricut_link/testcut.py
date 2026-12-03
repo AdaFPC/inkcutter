@@ -22,15 +22,27 @@ def square(x, y, size):
     return [[(x, y), (x + size, y), (x + size, y + size), (x, y + size), (x, y)]]
 
 
+def comb(x, y, height, lines, gap):
+    """Vertical strokes: lots of frames so there is time to pause mid-cut."""
+    return [[(x + i * gap, y), (x + i * gap, y + height)] for i in range(lines)]
+
+
+def geometry(args):
+    if args.pattern == "comb":
+        return comb(args.x + args.offset, args.y + args.offset,
+                    args.height, args.lines, args.gap)
+    return square(args.x + args.offset, args.y + args.offset, args.size)
+
+
 def cmd_plan(args):
-    machine = square(args.x + args.offset, args.y + args.offset, args.size)
-    print("one closed square, %.3f in per side" % args.size)
-    print("page inches  (%.3f, %.3f) .. (%.3f, %.3f)"
-          % (args.x, args.y, args.x + args.size, args.y + args.size))
+    machine = geometry(args)
+    print("%d polylines, %d vectors, ~%d frames"
+          % (len(machine), sum(len(p) for p in machine),
+             (sum(len(p) for p in machine) + 12) // 13))
     print("machine inches (offset %.3f):" % args.offset)
-    for p in machine[0]:
-        print("  (%.3f, %.3f)" % p)
-    print("sequence: handshake -> mat -> Go -> setup -> 1 frame -> park")
+    xs = [p[0] for pl in machine for p in pl]
+    ys = [p[1] for pl in machine for p in pl]
+    print("  x %.3f..%.3f  y %.3f..%.3f" % (min(xs), max(xs), min(ys), max(ys)))
     print("plan mode sends nothing")
     return 0
 
@@ -40,14 +52,15 @@ def cmd_run(args):
     if not pref:
         raise SystemExit("no Cricut found; pass --port (see `python -m cricut_link.probe list`)")
 
-    machine = square(args.x + args.offset, args.y + args.offset, args.size)
+    machine = geometry(args)
     t0 = time.time()
     transport = open_transport(pref)
     with transport:
         print("[%6.2fs] driver: %s" % (time.time() - t0, transport.name))
         session = Session(transport)
-        printer = ExploreAir2(session,
-                              log=lambda m: print("[%6.2fs] %s" % (time.time() - t0, m)))
+        printer = ExploreAir2(
+            session,
+            log=lambda m: print("[%6.2fs] %s" % (time.time() - t0, m), flush=True))
         job = CutJob(
             polylines=machine,
             pressure=args.pressure,
@@ -87,6 +100,10 @@ def main(argv=None):
         p.add_argument("--size", type=float, default=0.4, help="side, inches")
         p.add_argument("--offset", type=float, default=0.25, help="mat offset, inches")
         p.add_argument("--pressure", type=int, default=157)
+        p.add_argument("--pattern", choices=["square", "comb"], default="square")
+        p.add_argument("--lines", type=int, default=60, help="comb: number of strokes")
+        p.add_argument("--height", type=float, default=1.0, help="comb: stroke length, inches")
+        p.add_argument("--gap", type=float, default=0.15, help="comb: spacing, inches")
 
     common(sub.add_parser("plan"))
     run = sub.add_parser("run")
