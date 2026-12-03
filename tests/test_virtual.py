@@ -11,11 +11,11 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from cricut_link import wire                                    # noqa: E402
-from cricut_link.drivers.virtual import VirtualTransport        # noqa: E402
+from cricut_link import wire  # noqa: E402
+from cricut_link.drivers.virtual import VirtualTransport  # noqa: E402
 from cricut_link.printers import CutJob, CutResult, ExploreAir2, Unloaded  # noqa: E402
 from cricut_link.printers.explore_air2 import set_machine_state  # noqa: E402
-from cricut_link.wire import Session                            # noqa: E402
+from cricut_link.wire import Session  # noqa: E402
 
 SQUARE = [[(1.0, 1.0), (1.4, 1.0), (1.4, 1.4), (1.0, 1.4), (1.0, 1.0)]]
 
@@ -71,10 +71,10 @@ class WireProtocolTest(unittest.TestCase):
         transport, session = make()
         with transport:
             session.handshake()
-            transport.machine.drain_rate = 0.0        # queue never drains
+            transport.machine.drain_rate = 0.0  # queue never drains
             entry = bytes([2]) + b"\x00" * 8
             dropped = False
-            for _ in range(20):                       # capacity is 160
+            for _ in range(20):  # capacity is 160
                 r = session.send_enc(0x43, entry * 13, wait_ms=2000)
                 if len(r) > 1 and r[1] == 0x01:
                     dropped = True
@@ -92,9 +92,17 @@ class PrinterRitualTest(unittest.TestCase):
         transport, _ = make()
         transport.machine.load_mat()
         with transport:
-            result = self._run(transport, CutJob(
-                polylines=SQUARE, pressure=157,
-                wait_mat=False, wait_go=False, park=True, repeat=False))
+            result = self._run(
+                transport,
+                CutJob(
+                    polylines=SQUARE,
+                    pressure=157,
+                    wait_mat=False,
+                    wait_go=False,
+                    park=True,
+                    repeat=False,
+                ),
+            )
             self.assertEqual(result.cuts, 1)
             self.assertEqual(result.repeats, 0)
             # parked at (4.0, 0.0): the park frame is the last streamed
@@ -106,6 +114,7 @@ class PrinterRitualTest(unittest.TestCase):
         transport, _ = make()
         job = CutJob(polylines=SQUARE, wait_mat=True, wait_go=True)
         import threading
+
         outcome = {}
 
         def run():
@@ -119,13 +128,13 @@ class PrinterRitualTest(unittest.TestCase):
                 if not worker.is_alive():
                     break
                 time.sleep(0.01)
-            transport.machine.load_mat()             # printer prompted: load
+            transport.machine.load_mat()  # printer prompted: load
             deadline = time.time() + 10
             while time.time() < deadline and transport.machine.buttons == 0:
                 if not worker.is_alive():
                     break
                 time.sleep(0.01)
-            transport.machine.press_go()             # printer prompted: Go
+            transport.machine.press_go()  # printer prompted: Go
             worker.join(timeout=30)
         self.assertIn("result", outcome)
         self.assertEqual(outcome["result"].cuts, 1)
@@ -134,20 +143,19 @@ class PrinterRitualTest(unittest.TestCase):
         transport, _ = make()
         transport.machine.load_mat()
         # long job: 30 combs so the queue is still busy when we pause
-        polylines = [[(1.0 + i * 0.15, 1.0), (1.0 + i * 0.15, 2.0)]
-                     for i in range(30)]
-        job = CutJob(polylines=polylines, wait_mat=False, wait_go=False,
-                     repeat=False)
+        polylines = [[(1.0 + i * 0.15, 1.0), (1.0 + i * 0.15, 2.0)] for i in range(30)]
+        job = CutJob(polylines=polylines, wait_mat=False, wait_go=False, repeat=False)
         import threading
+
         outcome = {}
 
         def run():
             try:
                 outcome["result"] = self._run(transport, job)
-            except Exception as exc:               # Unloaded surfaces here
+            except Exception as exc:  # Unloaded surfaces here
                 outcome["error"] = exc
 
-        transport.machine.drain_rate = 30.0        # slow enough to catch
+        transport.machine.drain_rate = 30.0  # slow enough to catch
         with transport:
             worker = threading.Thread(target=run, daemon=True)
             worker.start()
@@ -156,14 +164,14 @@ class PrinterRitualTest(unittest.TestCase):
                 if transport.machine.progress >= 4:
                     break
                 time.sleep(0.01)
-            transport.machine.press_go()           # pause
+            transport.machine.press_go()  # pause
             deadline = time.time() + 15
             while time.time() < deadline:
                 st = transport.machine
                 time.sleep(0.05)
-                if st.buttons == 0:                # printer cleared the press
+                if st.buttons == 0:  # printer cleared the press
                     break
-            transport.machine.press_load()         # eject while paused
+            transport.machine.press_load()  # eject while paused
             worker.join(timeout=30)
         self.assertNotIn("error", outcome)
         result = outcome.get("result")
@@ -200,7 +208,36 @@ class MachineStateTest(unittest.TestCase):
 
     def test_set_machine_state_payload(self):
         payload = set_machine_state(272)
-        self.assertEqual(payload[-2:], bytes([0x01, 0x10]))   # 272 = 0x0110
+        self.assertEqual(payload[-2:], bytes([0x01, 0x10]))  # 272 = 0x0110
+
+
+class AbortOnCancelTest(unittest.TestCase):
+    """A cancelled job must leave the machine stopped with lights off -
+    runner.run_job is the single choke point every cancel path crosses."""
+
+    def test_cancelled_run_job_sends_abort_and_clears_lights(self):
+        from unittest import mock
+
+        from cricut_link import runner
+        from cricut_link.drivers.virtual import VirtualCricut, VirtualTransport
+        from cricut_link.printers import Cancelled
+
+        machine = VirtualCricut()
+        transport = VirtualTransport(machine=machine)
+        job = {
+            "port": "virtual",
+            "polylines": [[(1.0, 1.0), (2.0, 1.0), (2.0, 2.0)]],
+            "wait": False,
+            "park": False,
+            "repeat": False,
+            "unload": True,
+        }
+        with mock.patch.object(runner, "open_transport", return_value=transport):
+            with self.assertRaises(Cancelled):
+                runner.run_job(job, log=lambda m: None, cancelled=lambda: True)
+        ops = [op for kind, op in machine.log]
+        self.assertIn(wire.OP_ABORT, ops)
+        self.assertIn(wire.OP_SET_LIGHTS, ops)
 
 
 if __name__ == "__main__":

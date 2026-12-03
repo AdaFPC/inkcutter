@@ -114,7 +114,13 @@ def run_job(
                 control=control,
                 position_cb=position_cb,
             )
-            result = printer.execute(cut_job)
+            try:
+                result = printer.execute(cut_job)
+            except Cancelled:
+                # abort semantics the console/UI promise from every cancel
+                # path: stop the queue and clear the lights, then surface
+                printer.abort_and_lights_off()
+                raise
     return result
 
 
