@@ -1,0 +1,100 @@
+name: Bug report
+description: Wrong cuts, connection failures, crashes, preview mistakes
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check **[docs/setup.md](https://github.com/AdaFPC/inkcutter/blob/main/docs/setup.md)**
+        first - it explains pairing, the phantom COM port, the dial mapping and every
+        failure message this tool can emit. Most "no Cricut found" and "cannot open
+        COMx (error 5)" reports resolve there. Redact MAC addresses and machine
+        names from any log you paste if you care to.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what the machine did (or refused to do). Exact error text beats paraphrase.
+      placeholder: |
+        Sent a 20 mm square on a 12x12 mat, pressure 157.
+        Machine blinked Load, then nothing - "NewAES handshake did not complete".
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Extensions > Cricut > Cricut Cut...
+        2. Selected one path, pressure 157, Apply
+        3. Pressed Go on the machine
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it break?
+      description: The error message or last log line usually tells you.
+      multiple: true
+      options:
+        - plugin / job window (Inkscape)
+        - printer / motion and button ritual
+        - driver / connection (COM, RFCOMM, USB)
+        - wire / NewAES handshake
+        - geometry / preview layer
+        - don't know
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport used
+      options:
+        - Bluetooth (SPP / RFCOMM, the verified path)
+        - USB cable (CDC serial)
+        - virtual (--port virtual, no machine)
+        - not sure
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (drivers are WIP - #3)
+        - macOS (drivers are WIP - #3)
+        - other
+  - type: dropdown
+    id: machine
+    attributes:
+      label: Machine model
+      description: Only the Explore Air 2 (type 10, HELIUM2) is verified. If you are on another model, say which in the notes - that itself is useful data.
+      options:
+        - Explore Air 2 (verified)
+        - another Cricut model (name it below)
+        - not sure
+  - type: input
+    id: version
+    attributes:
+      label: InkCutter version
+      description: Shown in the extension About, or the first line of cricut_link/__init__.py (current main is 0.3.0).
+      placeholder: "0.3.0"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and probe output
+      description: The job window status text, the contents of %TEMP%\cricut_ink\*.status.json, and python -m cricut_link.probe list. Pasted as-is; formatting preserved.
+      render: text
+      placeholder: |
+        [probe] COM7  <-- Cricut
+        [job] driver: rfcomm ch6
+        ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Material, dial, anything else
+      description: Pressure, material, mat type, dial position, whether Preview-only shows the same problem.

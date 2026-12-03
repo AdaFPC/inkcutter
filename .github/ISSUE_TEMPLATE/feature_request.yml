@@ -1,0 +1,52 @@
+name: Feature request
+description: New capability, better UX, another machine or platform
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the epic board first - #1 hardware verification, #2 plugin v1.0,
+        #3 beyond Windows, #4 second tool holder, #5 gimmicks. If your idea
+        already lives there, a comment on the epic beats a new issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What does InkCutter not let you do today?
+      description: The concrete situation, not the solution yet. What did you want to accomplish?
+      placeholder: |
+        I want to cut a repeating pattern without re-running the extension
+        for each tile.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How would you like it to work?
+      description: Rough is fine. Interface, defaults, error behavior - the parts you have opinions about.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Workarounds you are using now, other tools, doing nothing.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area does it touch?
+      options:
+        - cut geometry / materials
+        - Inkscape plugin and job window
+        - transports (serial, Bluetooth, USB)
+        - new machine model
+        - new platform (Linux / macOS)
+        - agent / CLI surface (probe, MCP, shell)
+        - docs / tooling / CI
+  - type: markdown
+    attributes:
+      value: |
+        Hardware access note: anything involving a machine model other than
+        the Explore Air 2 needs test data - if you own one, say which, and
+        whether `watch` and `diag` traces could be captured from it.
