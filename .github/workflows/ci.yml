@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} - unit tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Byte-compile everything
+        run: python -m compileall -q cricut_link tests
+
+      - name: AES FIPS-197 self-test
+        run: python cricut_link/aes.py
+
+      - name: Unit tests (mock transport, no hardware)
+        run: python -m unittest discover -s tests -v
+
+  inkscape-smoke:
+    name: extension smoke test (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Inkscape
+        shell: pwsh
+        run: choco install inkscape --yes --no-progress
+
+      - name: Dry-run the extension on a test SVG
+        shell: pwsh
+        env:
+          CRICUT_NO_GUI: '1'
+        run: |
+          $py = 'C:\Program Files\Inkscape\bin\python.exe'
+          if (-not (Test-Path $py)) { throw 'Inkscape Python not found' }
+          $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12in" height="12in" viewBox="0 0 12 12"><rect x="1" y="1" width="1" height="1"/></svg>'
+          $svg | & $py inkscape/cricut_cut.py --dryrun=true --area=page --port=virtual --pressure=157 --mat=12x12 --offset=0.25 --wait=true --unload=false --repeat=true --background=true --layer= --tolerance=0.002 --order=optimize 1> $null 2> smoke.err
+          $summary = Get-Content smoke.err -Raw
+          if ($summary -notmatch '1 objects') { throw "unexpected summary: $summary" }
+          Write-Host $summary
