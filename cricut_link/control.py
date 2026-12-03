@@ -44,8 +44,13 @@ class StatusWriter:
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump(self._data, fh)
             os.replace(tmp, self.path)
-        except OSError:
-            pass                                  # status is best-effort
+        except (OSError, TypeError, ValueError):
+            pass  # status is best-effort
+        finally:
+            try:  # never accumulate sidecars after a failed write
+                os.remove(tmp)
+            except OSError:
+                pass  # already moved by replace
 
     def close(self, **fields):
         self.update(done=True, **fields)
