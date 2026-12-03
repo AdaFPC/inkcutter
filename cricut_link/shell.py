@@ -25,6 +25,7 @@ for _p in (HERE, os.path.dirname(HERE)):
 def _load_svg(path):
     _ensure_inkex()
     import inkex
+
     document = inkex.load_svg(path)
     return document.getroot()
 
@@ -32,6 +33,7 @@ def _load_svg(path):
 def _ensure_inkex():
     try:
         import inkex  # noqa: F401
+
         return
     except ImportError:
         pass
@@ -48,27 +50,42 @@ def _ensure_inkex():
 
 def build_summary(geom):
     x0, y0, x1, y1 = geom.bbox
-    return ("%d objects, %d contours, %d points\n"
-            "page     %.2f x %.2f in\n"
-            "artwork  x %.3f..%.3f  y %.3f..%.3f in\n"
-            "size     %.3f x %.3f in\n"
-            "machine  x %.3f..%.3f  y %.3f..%.3f in (offset %.2f)"
-            % (geom.objects, len(geom.polylines),
-               sum(len(p) for p in geom.polylines),
-               geom.page_w, geom.page_h,
-               x0, x1, y0, y1, x1 - x0, y1 - y0,
-               x0 + 0.25, x1 + 0.25, y0 + 0.25, y1 + 0.25, 0.25))
+    return (
+        "%d objects, %d contours, %d points\n"
+        "page     %.2f x %.2f in\n"
+        "artwork  x %.3f..%.3f  y %.3f..%.3f in\n"
+        "size     %.3f x %.3f in\n"
+        "machine  x %.3f..%.3f  y %.3f..%.3f in (offset %.2f)"
+        % (
+            geom.objects,
+            len(geom.polylines),
+            sum(len(p) for p in geom.polylines),
+            geom.page_w,
+            geom.page_h,
+            x0,
+            x1,
+            y0,
+            y1,
+            x1 - x0,
+            y1 - y0,
+            x0 + 0.25,
+            x1 + 0.25,
+            y0 + 0.25,
+            y1 + 0.25,
+            0.25,
+        )
+    )
 
 
 def do_preview(path, offset=0.25):
     from cricut_link.geometry import extract
+
     svg = _load_svg(path)
     geom = extract(svg, area="page", order="optimize")
     if not geom.polylines:
         _show("Nothing to cut in:\n%s" % path, error=True)
         return 1
-    text = "Cricut preview: %s\n\n%s" % (os.path.basename(path),
-                                         build_summary(geom))
+    text = "Cricut preview: %s\n\n%s" % (os.path.basename(path), build_summary(geom))
     if geom.warnings:
         text += "\n\n" + "\n".join("- " + w for w in geom.warnings)
     if not geom.fits("12x12"):
@@ -79,6 +96,7 @@ def do_preview(path, offset=0.25):
 
 def do_cut(path, offset=0.25, pressure=None):
     from cricut_link.geometry import extract
+
     svg = _load_svg(path)
     geom = extract(svg, area="page", order="optimize")
     if not geom.polylines:
@@ -107,15 +125,18 @@ def do_cut(path, offset=0.25, pressure=None):
 
     console = _job_console()
     python = _console_python()
-    subprocess.Popen([python, console, job_path],
-                     cwd=os.path.dirname(console),
-                     creationflags=0x00000010)   # CREATE_NEW_CONSOLE
+    popen_kw = {}
+    if sys.platform == "win32":
+        popen_kw["creationflags"] = 0x00000010  # CREATE_NEW_CONSOLE
+    subprocess.Popen(
+        [python, console, job_path], cwd=os.path.dirname(console), **popen_kw
+    )
     return 0
 
 
 def _job_console():
     candidates = [
-        os.path.join(os.path.dirname(HERE), "cricut_cut_job.py"),   # installed
+        os.path.join(os.path.dirname(HERE), "cricut_cut_job.py"),  # installed
         os.path.join(os.path.dirname(HERE), "inkscape", "cricut_cut_job.py"),
     ]
     for cand in candidates:
@@ -127,7 +148,7 @@ def _job_console():
 def _console_python():
     python = sys.executable or "python"
     if python.lower().endswith("pythonw.exe"):
-        python = python[:-len("pythonw.exe")] + "python.exe"
+        python = python[: -len("pythonw.exe")] + "python.exe"
     return python
 
 
@@ -137,8 +158,8 @@ def _show(text, error=False):
         return
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(
-            None, text, "Cricut", 0x10 if error else 0x40)
+
+        ctypes.windll.user32.MessageBoxW(None, text, "Cricut", 0x10 if error else 0x40)
     except Exception:
         print(text, file=sys.stderr)
 
