@@ -53,7 +53,7 @@ emit.
 * The Inkscape extension, installed and driving real cuts
 
 The unit suite (79 tests) runs against the **virtual Cricut** - no hardware
-needed - on Windows, Ubuntu and macOS in CI.
+needed - on Windows and Ubuntu in CI. macOS is not yet validated in CI.
 
 Not yet verified on hardware: USB CDC (byte stream is identical; enumeration
 only), other machine models, and the POSIX serial/Bluetooth drivers
@@ -188,7 +188,7 @@ Tracked on GitHub - the epics are the map:
 * [#2 - Inkscape plugin to v1.0](https://github.com/AdaFPC/inkcutter/issues/2):
   in-UI progress/cancel, canvas preview, layer = operation, packaging
 * [#3 - beyond Windows](https://github.com/AdaFPC/inkcutter/issues/3):
-  Linux/macOS drivers, CI matrix
+  Linux/macOS drivers; macOS CI validation pending
 * [#4 - second tool holder](https://github.com/AdaFPC/inkcutter/issues/4):
   pen/score on tool B, tool matrix
 * [#5 - gimmicks](https://github.com/AdaFPC/inkcutter/issues/5):
