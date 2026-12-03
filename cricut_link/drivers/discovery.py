@@ -10,7 +10,9 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-import winreg
+
+if sys.platform == "win32":
+    import winreg                                        # noqa: F401
 
 CRICUT_VID = 0x20D3
 BT_SERVICE = "00001101-0000-1000-8000-00805F9B34FB"
