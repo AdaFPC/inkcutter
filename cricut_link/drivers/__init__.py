@@ -23,12 +23,17 @@ def open_transport(preferred="auto"):
 
     ``preferred`` may be:
       * "auto"      - the discovered Cricut COM port, else RFCOMM to its MAC
+      * "virtual"   - the simulated machine (tests, demos, CI)
       * "COM4"      - a specific serial port
       * a MAC       - raw RFCOMM channel 6 (optionally "MAC:xx:xx:xx:xx:xx:xx")
     """
     text = (preferred or "auto").strip()
     if text.lower().startswith("mac:"):
         text = text[4:]
+
+    if text.lower() == "virtual":
+        from .virtual import VirtualTransport
+        return VirtualTransport()
 
     if looks_like_mac(text):
         return RfcommTransport(text)
