@@ -5,8 +5,8 @@
 Reads <job>.status.json (written by the job process) and writes
 <job>.control.json (read by the job). Stdlib tkinter; runs under
 pythonw so no console appears. When the job carries toolpath data
-("cam": true and "polylines"), the window draws the cut path and a live
-head marker fed by the machine's position samples. The window closes
+("cam": true and "polylines"), the window draws the cut path from the
+job's polylines and moves the head marker as position samples arrive. The window closes
 itself when the job finishes or fails.
 """
 
@@ -16,15 +16,21 @@ import json
 import os
 import sys
 
-from .control import control_path_for, status_path_for
+# launched as a script (pythonw cricut_link/ui.py) from the Inkscape plugin
+# and as a module from tests; bootstrap first, then absolute imports
+HERE = os.path.dirname(os.path.abspath(__file__))
+for _p in (HERE, os.path.dirname(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from cricut_link.control import control_path_for, status_path_for  # noqa: E402
 
 JOB_SUMMARY_MAX = 6
 CANVAS = 320
 CANVAS_PAD = 14
 
 
-def cam_transform(polylines, offset, width=CANVAS, height=CANVAS,
-                  pad=CANVAS_PAD):
+def cam_transform(polylines, offset, width=CANVAS, height=CANVAS, pad=CANVAS_PAD):
     """Map machine inches -> canvas pixels (Y already points down)."""
     pts = [(x + offset, y + offset) for pl in polylines for (x, y) in pl]
     if not pts:
@@ -82,36 +88,44 @@ def run_window(job_path):
     frame = ttk.Frame(root, padding=10)
     frame.grid(sticky="nsew")
 
-    ttk.Label(frame, textvariable=phase_var,
-              font=("Segoe UI", 11, "bold")).grid(row=0, column=0, sticky="w")
+    ttk.Label(frame, textvariable=phase_var, font=("Segoe UI", 11, "bold")).grid(
+        row=0, column=0, sticky="w"
+    )
     ttk.Label(frame, textvariable=frames_var).grid(row=0, column=1, sticky="e")
 
     row = 1
     canvas = head = None
     if transform:
-        canvas = tk.Canvas(frame, width=CANVAS, height=CANVAS,
-                           background="#101418", highlightthickness=0)
+        canvas = tk.Canvas(
+            frame,
+            width=CANVAS,
+            height=CANVAS,
+            background="#101418",
+            highlightthickness=0,
+        )
         canvas.grid(row=row, column=0, columnspan=2, pady=(6, 6))
         row += 1
         for pl in polylines:
-            pts = [to_canvas((x + offset, y + offset), transform)
-                   for (x, y) in pl]
+            pts = [to_canvas((x + offset, y + offset), transform) for (x, y) in pl]
             if len(pts) >= 2:
-                canvas.create_line(" ".join("%.1f,%.1f" % p for p in pts),
-                                   fill="#e05050", width=1)
+                canvas.create_line(
+                    " ".join("%.1f,%.1f" % p for p in pts), fill="#e05050", width=1
+                )
         head = canvas.create_oval(-10, -10, 10, 10, fill="#40e080", outline="")
 
-    summary = tk.Text(frame, height=JOB_SUMMARY_MAX, width=64,
-                      background="#f6f6f6", relief="flat")
+    summary = tk.Text(
+        frame, height=JOB_SUMMARY_MAX, width=64, background="#f6f6f6", relief="flat"
+    )
     summary.grid(row=row, column=0, columnspan=2, sticky="nsew", pady=(6, 6))
     row += 1
 
-    ttk.Label(frame, textvariable=log_var,
-              font=("Segoe UI", 9)).grid(row=row, column=0, columnspan=2,
-                                         sticky="w")
+    ttk.Label(frame, textvariable=log_var, font=("Segoe UI", 9)).grid(
+        row=row, column=0, columnspan=2, sticky="w"
+    )
     row += 1
-    err_label = ttk.Label(frame, textvariable=err_var, foreground="#c02020",
-                          wraplength=480)
+    err_label = ttk.Label(
+        frame, textvariable=err_var, foreground="#c02020", wraplength=480
+    )
     err_label.grid(row=row, column=0, columnspan=2, sticky="w")
     row += 1
 
@@ -124,8 +138,7 @@ def run_window(job_path):
         _write_action(control_path, action)
 
     pause_btn = ttk.Button(buttons, text="Pause", command=lambda: send("pause"))
-    resume_btn = ttk.Button(buttons, text="Resume",
-                            command=lambda: send("resume"))
+    resume_btn = ttk.Button(buttons, text="Resume", command=lambda: send("resume"))
     abort_btn = ttk.Button(buttons, text="Abort", command=lambda: send("abort"))
     close_btn = ttk.Button(buttons, text="Close", command=root.destroy)
     pause_btn.grid(row=0, column=0, padx=2)
@@ -154,8 +167,7 @@ def run_window(job_path):
             pass
         phase = data.get("phase", "starting")
         done, total = data.get("frames_done", 0), data.get("frames_total", 0)
-        phase_var.set(phase if phase != "cutting"
-                      else "cutting %d/%d" % (done, total))
+        phase_var.set(phase if phase != "cutting" else "cutting %d/%d" % (done, total))
         if total:
             frames_var.set("%d/%d frames" % (done, total))
         log_var.set(data.get("last_log", ""))
@@ -167,7 +179,7 @@ def run_window(job_path):
             state["closed"] = True
             for b in (pause_btn, resume_btn, abort_btn):
                 b.state(["disabled"])
-            root.after(4000, root.destroy)          # let the user read it
+            root.after(4000, root.destroy)  # let the user read it
             return
         if phase in ("stopped", "failed"):
             state["closed"] = True
