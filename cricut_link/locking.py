@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 
-MAX_LOCK_AGE = 2 * 60 * 60        # seconds; nobody cuts longer than this
+MAX_LOCK_AGE = 2 * 60 * 60  # seconds; nobody cuts longer than this
 
 
 class MachineBusy(RuntimeError):
@@ -59,22 +60,33 @@ def _pid_alive(pid):
         return False
     if pid == os.getpid():
         return True
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False  # no such process
+        except PermissionError:
+            return True  # exists, owned by someone else
+        except OSError:
+            return True  # cannot tell; assume alive
+        return True
     try:
         if os.name == "posix":
             os.kill(pid, 0)                   # signal 0 = existence check
             return True
         import ctypes
+
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         STILL_ACTIVE = 259
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
         if not handle:
-            return False                      # no such process
+            return False  # no such process
         try:
             code = ctypes.c_ulong(0)
             if kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
                 return code.value == STILL_ACTIVE
-            return True                       # cannot tell; assume alive
+            return True  # cannot tell; assume alive
         finally:
             kernel32.CloseHandle(handle)
     except ProcessLookupError:
@@ -82,7 +94,7 @@ def _pid_alive(pid):
     except PermissionError:
         return True                           # exists but not ours to signal
     except Exception:
-        return True                           # cannot tell; assume alive
+        return True  # cannot tell; assume alive
 
 
 def _read_lock(path):
@@ -101,7 +113,7 @@ def _write_lock(path, machine):
     tmp = path + ".tmp-%d" % os.getpid()
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(payload, fh)
-    os.replace(tmp, path)                     # atomic on same volume
+    os.replace(tmp, path)  # atomic on same volume
     return payload
 
 
@@ -124,8 +136,11 @@ def try_acquire(target, log=None):
         age = time.time() - data.get("started", 0)
         stale = (not _pid_alive(data.get("pid"))) or age > MAX_LOCK_AGE
         if stale:
-            why = ("dead pid" if not _pid_alive(data.get("pid"))
-                   else "age %.0f min" % (age / 60))
+            why = (
+                "dead pid"
+                if not _pid_alive(data.get("pid"))
+                else "age %.0f min" % (age / 60)
+            )
             log("breaking stale lock for %s (%s)" % (target, why))
             try:
                 os.remove(path)
@@ -199,8 +214,8 @@ class machine_lock:
                 return self
             if time.monotonic() >= deadline:
                 raise MachineBusy(
-                    "machine %s is busy: %s"
-                    % (self.target, holder_info(self.target)))
+                    "machine %s is busy: %s" % (self.target, holder_info(self.target))
+                )
             time.sleep(self.poll)
 
     def __exit__(self, *exc):
