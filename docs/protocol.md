@@ -83,25 +83,29 @@ Override with `CRICUT_BASE_BUFFER_HELIUM2` (128 hex chars) to use your own.
 | Byte | Meaning |
 | --- | --- |
 | `lights` | bit `0x10` = mat loaded; the plugin drives LEDs with `0x72` |
-| `buttons` | bit `0x02` = Go/Pause pressed (latched, cleared by `0x71`); bit `0x04` = Load/Eject indicator; **Load press bit unconfirmed** (provisionally `0x08`, see `cricut_link.watch`) |
-| `progress` | cut progress counter |
+| `buttons` | bit `0x02` = Go/Pause pressed, bit `0x04` = Load/Eject pressed (both latched, cleared by `0x71`; both verified live) |
+| `progress` | **queued vector count**: increases with each accepted vector, drains steadily while the machine cuts; reaches 0 when the queue is empty |
 | `dial` | material dial stop (11 = Cardstock, 13 = Bonded Fabric, ...) |
 
-### Button ritual (same as Design Space)
+### Button ritual (same as Design Space, verified live)
 
 ```
 send            -> blink Load until mat, then blink Go
 Go              -> cut starts
-Go while cutting -> pause (the move FIFO starves and the machine stops)
+Go while cutting -> pause (the move queue starves and the machine stops)
 Go while paused  -> resume
-Load while paused-> abort + eject
+Load while paused-> abort + eject the mat
 Load while cutting -> ignored
 cut finished    -> blink Load/Eject; Go repeats the same cut,
                    Load/Eject ejects the mat
 ```
 
-Pause needs no opcode: the machine executes its buffered vectors and waits for
-more, so the host pauses by not streaming and resumes by continuing.
+Pause is pure flow control: the machine executes its queued vectors and waits
+for more, so the host pauses by not streaming and resumes by continuing.
+Latency equals the queued motion, which is why the host must keep the queue
+nearly empty - stream small `0x43` frames and refill only when `progress`
+drops to ~2 vectors. A deep queue keeps cutting for tens of seconds after the
+pause press.
 
 `0x38` with `00 00 00` returns `38 [dial]`. Dial stops map to materials
 (11 = Cardstock, 13 = Bonded Fabric, ...).
