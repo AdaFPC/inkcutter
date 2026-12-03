@@ -59,12 +59,16 @@ def _validate_pressure(value, where):
     except (TypeError, ValueError):
         raise MaterialError("%s: pressure must be an integer" % where)
     if not MIN_PRESSURE <= value <= MAX_PRESSURE:
-        raise MaterialError("%s: pressure %d outside %d..%d"
-                            % (where, value, MIN_PRESSURE, MAX_PRESSURE))
+        raise MaterialError(
+            "%s: pressure %d outside %d..%d"
+            % (where, value, MIN_PRESSURE, MAX_PRESSURE)
+        )
     return value
 
 
 def _validate(data, path):
+    if not isinstance(data, dict):
+        raise MaterialError("%s: preset must be a JSON object" % path)
     stops = data.get("dial_stops")
     if not isinstance(stops, dict):
         raise MaterialError("%s: missing dial_stops" % path)
@@ -84,11 +88,16 @@ def _validate(data, path):
                 if int(stop["passes"]) < 1:
                     raise ValueError
             except (TypeError, ValueError):
-                raise MaterialError("%s: dial %d passes must be >= 1"
-                                    % (path, dial))
+                raise MaterialError("%s: dial %d passes must be >= 1" % (path, dial))
     defaults = data.get("defaults", {})
     if "pressure" in defaults:
         _validate_pressure(defaults["pressure"], "%s defaults" % path)
+    if "passes" in defaults:
+        try:
+            if int(defaults["passes"]) < 1:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise MaterialError("%s: defaults passes must be >= 1" % path)
 
 
 def _stop(data, dial):
@@ -96,9 +105,11 @@ def _stop(data, dial):
     return stops.get(str(int(dial)), {})
 
 
-def label_for_dial(data, dial, default="dial %d" % 0):
+def label_for_dial(data, dial, default=None):
     stop = _stop(data, dial)
-    return stop.get("label", "dial %d" % int(dial))
+    if "label" in stop:
+        return stop["label"]
+    return default if default is not None else "dial %d" % int(dial)
 
 
 def pressure_for_dial(data, dial):
@@ -106,14 +117,14 @@ def pressure_for_dial(data, dial):
     stop = _stop(data, dial)
     if "pressure" in stop:
         return _validate_pressure(stop["pressure"], "dial %d" % int(dial))
-    return _validate_pressure(
-        data.get("defaults", {}).get("pressure", 157), "defaults")
+    return _validate_pressure(data.get("defaults", {}).get("pressure", 157), "defaults")
 
 
 def passes_for_dial(data, dial):
     stop = _stop(data, dial)
     try:
-        return max(1, int(stop.get("passes",
-                                   data.get("defaults", {}).get("passes", 1))))
+        return max(
+            1, int(stop.get("passes", data.get("defaults", {}).get("passes", 1)))
+        )
     except (TypeError, ValueError):
         return 1
