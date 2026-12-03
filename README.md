@@ -1,4 +1,4 @@
-# Cricut Ink
+# InkCutter (cricut-ink)
 
 Cut SVG artwork from **Inkscape** directly on a **Cricut Explore Air 2**.
 No Design Space, no account, no cloud, no subscription.
@@ -7,101 +7,25 @@ The page is the sheet: a point at (x, y) on the Inkscape page is cut at that
 point on the mat. Nothing is re-cropped, re-centred or rescaled.
 
 ```
-Inkscape (SVG)  ->  cricut_link.geometry  ->  polylines (inches)
-                ->  AES-256 session       ->  Bluetooth SPP / USB CDC
-                ->  Explore Air 2
+Inkscape (SVG) -> geometry -> polylines (inches) -> AES-256 session
+               -> Bluetooth SPP / RFCOMM / USB CDC -> Explore Air 2
 ```
 
 ## Status
 
-Verified end-to-end on a **Cricut Explore Air 2** (machine type 10, `HELIUM2`):
+**Working on hardware.** Verified end-to-end on an Explore Air 2
+(machine type 10, `HELIUM2`) over Bluetooth SPP and raw RFCOMM channel 6:
 
-* Bluetooth Classic SPP (Windows "Standard Serial over Bluetooth link" COM port)
-* AES key exchange, encrypted commands, a real 10 mm test square, and the
-  end-of-job park at (4.0, 0.0) in
-* Inkscape 1.4 extension, SVG -> toolpath -> machine
+* NewAES key exchange, encrypted motion commands, plaintext queries
+* A real 10 mm square cut, head parked at (4.0, 0.0) in
+* The Design Space **button ritual** (see below), including pause, resume and
+  eject-while-paused
+* The Inkscape extension, installed and driving real cuts
 
-Not yet verified:
+Not yet verified: USB CDC (byte stream is identical; enumeration only), other
+machine models, macOS/Linux.
 
-* USB CDC (same byte stream; enumeration only)
-* raw RFCOMM-by-MAC fallback for when the Windows COM port is a phantom
-* other Cricut models (only the Explore Air 2 key is present)
-
-## Requirements
-
-* Windows 10/11
-* Inkscape 1.2+ (developed against 1.4.3)
-* A paired Cricut Explore Air 2 (Bluetooth) or USB cable
-* No Python packages to install: the link uses Inkscape's bundled Python plus
-  `ctypes` and a small pure-Python AES
-
-## Install
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\install_extension.ps1
-```
-
-Restart Inkscape. The extension appears under **Extensions > Cricut > Cricut Cut**.
-
-Manual install: copy `inkscape\*.inx`, `inkscape\*.py` and the `cricut_link`
-folder into `%APPDATA%\inkscape\extensions\cricut_cut\`.
-
-## Use
-
-1. Design at 1:1 on a page the size of your mat's printable area
-   (11.5 x 11.5 in for a 12 x 12 mat).
-2. Select the paths to cut (or choose **Whole page**).
-3. **Extensions > Cricut > Cricut Cut**.
-4. Set pressure (157 = paper, 272 = bonded fabric), mat size, and whether to
-   eject the mat afterwards.
-5. Press **Apply**. A console window opens; the machine blinks **Load** until it
-   sees the mat, then blinks **Go**. Press the physical Go button.
-
-Use **Preview only** to check the bounding box and mat fit without touching the
-machine.
-
-Cut paths are treated as centrelines: draw single-stroke lines for score/pen
-work, and closed outlines for cuts. Convert live text with
-**Path > Object to Path** first.
-
-## Positioning
-
-* Coordinates are machine inches, top-left origin, Y down - the same sense as
-  the SVG page.
-* The mat's printable grid starts 0.25 in in from the physical corner, so the
-  plugin adds `offset` (default 0.25) to page coordinates. Page (0, 0) maps to
-  the grid's top-left corner.
-* `Mat` is used for a fit check only: 12x12 -> 11.5 x 11.5 in usable,
-  12x24 -> 11.5 x 23.5 in.
-
-If your cuts land consistently offset, measure the error and adjust **Mat
-offset** rather than moving the artwork.
-
-## Safety
-
-The machine moves a blade. Keep hands clear of the carriage while a job runs.
-Press Ctrl+C in the job console to abort (the tool sends the abort opcode and
-clears the lights). Start with a scrap of paper and the blade seated correctly.
-
-## Protocol in one screen
-
-| Piece | Shape |
-| --- | --- |
-| Plaintext frame | `[len][op][payload]`, `len` = bytes after `len`, no checksum |
-| Encrypted frame | `[0x80\|encLen][AES-256-ECB(inner)]` |
-| Encrypted inner | `[len][op][payload]`, zero-padded to 16 bytes, sum checksum in the block's last byte |
-| Reply | `[hdr][body]`; `hdr & 0x80` = encrypted; `0x5E 0xA2` un-stuffs to `0x24` |
-| Handshake | `0xCF` reset, then `0xC7` + 48 random bytes; reply decrypts under the KEK, starts `0x01`, next 32 bytes = session key |
-| KEK | `KEK[i] = base[63 - 2i]` over the 64-byte per-machine-type base |
-| Motion | `0x22` EndDraw, `0x30` pressure, `0x31` geometry, `0xA1` speeds, `0x21` BeginDraw, `0x76` OrientBlade, `0x43` vectors, park |
-
-Vector entries are 9 bytes: `[type][x f32 LE][y f32 LE]`, type 2 = pen-up move
-(first point of a contour), type 0 = pen-down line. At most 13 vectors per
-`0x43` frame (119 bytes -> one 128-byte block).
-
-See `docs/protocol.md` for the longer version.
-
-## The machine ritual
+## The button ritual
 
 The driver replicates how Design Space behaves on the machine's two buttons:
 
@@ -109,7 +33,7 @@ The driver replicates how Design Space behaves on the machine's two buttons:
 | --- | --- |
 | Job sent | Machine blinks **Load** until it sees the mat, then blinks **Go** |
 | **Go** pressed | Cut starts |
-| **Go** while cutting | Pause (the move buffer starves and the machine stops) |
+| **Go** while cutting | Pause - the head stops within a couple of seconds |
 | **Go** while paused | Resume |
 | **Load/Eject** while paused | Abort and eject the mat |
 | **Load/Eject** while cutting | Ignored, like Design Space |
@@ -117,67 +41,109 @@ The driver replicates how Design Space behaves on the machine's two buttons:
 | **Go** after finishing | Repeats the same cut |
 | **Load/Eject** after finishing | Ejects the mat |
 
-Pause is honest flow control: the machine executes what is already in its FIFO
-and waits for more vectors, so stopping the stream pauses it and continuing
-resumes it. Use the "When done, blink Load/Eject" option to keep the
-repeat/unload wait, or uncheck it (and/or "Eject mat when done") for a
-fire-and-forget cut.
+Pause is flow control, not an opcode: the machine executes whatever is queued
+and waits for more vectors. The driver streams 4-vector frames and refills
+only when the machine's queue drains to ~2 vectors (the queue depth is
+readable in the machine state), so a pause stops the head almost immediately
+instead of coasting through tens of seconds of buffered motion.
 
 ## Architecture
 
-Three layers, deliberately separated:
+Three layers, deliberately separated, plus a shared wire protocol:
 
 ```
-plugin    inkscape/cricut_cut.py    SVG -> job dict; Inkscape UI
-printer   cricut_link/printers/     machine behaviour: motion + button ritual
-driver    cricut_link/drivers/      byte transports: serial, Bluetooth RFCOMM
+plugin    inkscape/cricut_cut.*    SVG -> job dict (Inkscape 1.4 extension)
+printer   cricut_link/printers/    machine behaviour: motion + ritual
+driver    cricut_link/drivers/     byte transports: serial, Bluetooth RFCOMM
+wire      cricut_link/wire.py      framing + AES session (shared)
 ```
 
-with the shared `cricut_link/wire.py` (framing + AES session) between driver
-and printer. Adding a second machine means adding a `printers/` module;
-adding a transport means adding a `drivers/` module. Nothing else changes.
+* A driver only provides bytes (`write` / `read_reply` / `drain` / `close`).
+* A printer consumes `CutJob` and returns `CutResult`.
+* The plugin never touches transports or opcodes.
 
-## Repository layout
+Adding a machine = a new `printers/` module (+ profile). Adding a transport =
+a new `drivers/` module. Nothing else changes.
 
+## Install
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install_extension.ps1
 ```
-cricut_link/        the core (no Inkscape imports outside geometry.py)
-  aes.py            pure-Python AES-256 ECB (FIPS-197 self-test)
-  wire.py           framing, KEK, NewAES session (transport-agnostic)
-  drivers/
-    base.py         Transport interface
-    serial.py       Win32 COM port via ctypes (no pyserial)
-    rfcomm.py       raw RFCOMM socket (AF_BTH, channel 6)
-    discovery.py    find the Cricut COM port / Bluetooth MAC
-  printers/
-    base.py         CutJob / CutResult / Printer interface
-    explore_air2.py Explore Air 2: motion sequence + button ritual
-  geometry.py       SVG -> polylines (uses Inkscape's inkex)
-  runner.py         job dict -> driver + printer
-  probe.py          read-only status / handshake CLI
-  diag.py           raw frame dump
-  watch.py          live interface-state monitor (learn the button bits)
-  testcut.py        first-motion square test
-inkscape/           the Inkscape extension (.inx + effect + job console)
-tools/              install script
-docs/               tracked protocol notes
-.docs/              local session logs (git-ignored)
-```
+
+Restart Inkscape; the extension appears under **Extensions > Cricut > Cricut Cut**.
+Manual install: copy `inkscape\*.inx`, `inkscape\*.py` and the `cricut_link`
+folder into `%APPDATA%\inkscape\extensions\cricut_cut\`.
+
+Requirements: Windows 10/11, Inkscape 1.2+ (developed on 1.4.3), a paired
+Explore Air 2 or a USB cable. No Python packages - the tool runs on Inkscape's
+bundled interpreter with stdlib only.
+
+## Use
+
+1. Design at 1:1; the printable area of a 12x12 mat is 11.5 x 11.5 in.
+2. Select the paths to cut (or choose **Whole page**).
+3. **Extensions > Cricut > Cricut Cut**; set pressure (157 = paper,
+   272 = bonded fabric) and options.
+4. Press **Apply**; the machine blinks **Load**, then **Go**; press **Go**.
+5. Pause/resume with **Go**, eject with **Load/Eject** - same as Design Space.
+
+Cut paths are centrelines: single-stroke lines for score/pen work, closed
+outlines for cuts. Convert live text with **Path > Object to Path** first.
+Use **Preview only** to check geometry, mat fit and offsets without touching
+the machine.
 
 ## Command line
 
 ```powershell
-python -m cricut_link.probe list
-python -m cricut_link.probe status
-python -m cricut_link.probe handshake
-python -m cricut_link.testcut plan
-python -m cricut_link.testcut run --pressure 157
-```
-
-Use Inkscape's Python if the system one lacks `inkex`:
-
-```powershell
+& "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.probe list
 & "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.probe status
+& "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.probe handshake
+& "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.testcut plan
+& "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.testcut run --pattern comb
+& "C:\Program Files\Inkscape\bin\python.exe" -m cricut_link.watch
 ```
+
+`probe` is read-only (status, handshake). `diag` dumps raw frames. `watch`
+prints every machine-state change - how the button bits were mapped.
+
+## Repository layout
+
+```
+cricut_link/            the core (only geometry.py imports inkex)
+  aes.py                pure-Python AES-256 ECB (FIPS-197 self-test)
+  wire.py               framing, KEK, NewAES session
+  drivers/              base.py, serial.py, rfcomm.py, discovery.py
+  printers/             base.py (CutJob/CutResult), explore_air2.py
+  geometry.py           SVG -> polylines
+  runner.py             job dict -> driver + printer
+  probe.py diag.py watch.py testcut.py
+inkscape/               the Inkscape extension (.inx + effect + job console)
+tools/                  install script
+docs/protocol.md        the wire protocol, verified against hardware
+```
+
+## Roadmap
+
+Tracked on GitHub - the epics are the map:
+
+* [#1 - hardware verification](https://github.com/AdaFPC/inkcutter/issues/1):
+  USB, done-state ritual, offset calibration, link hardening
+* [#2 - Inkscape plugin to v1.0](https://github.com/AdaFPC/inkcutter/issues/2):
+  in-UI progress/cancel, canvas preview, layer = operation, packaging
+* [#3 - beyond Windows](https://github.com/AdaFPC/inkcutter/issues/3):
+  Linux/macOS drivers, CI matrix
+* [#4 - second tool holder](https://github.com/AdaFPC/inkcutter/issues/4):
+  pen/score on tool B, tool matrix
+* [#5 - gimmicks](https://github.com/AdaFPC/inkcutter/issues/5):
+  pairing GUI, live cut visualization (CricutCam), phone companion, machine
+  profiles, a virtual Cricut for tests
+
+## Safety
+
+The machine moves a blade. Keep hands clear of the carriage while a job runs.
+Ctrl+C in the job console (or the abort button once the UI lands) sends the
+abort opcode and clears the lights. Start with a scrap of paper.
 
 ## Credits
 
