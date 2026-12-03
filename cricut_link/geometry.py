@@ -24,7 +24,7 @@ MAT_SIZES = {
 }
 
 DEFAULT_OFFSET = 0.25
-DEFAULT_TOLERANCE = 0.002       # inches; ~0.05 mm chord error
+DEFAULT_TOLERANCE = 0.002  # inches; ~0.05 mm chord error
 
 # Layers whose label starts with this are never cut (the toolpath preview
 # and other tool-generated layers live there).
@@ -33,7 +33,7 @@ RESERVED_LAYER_PREFIX = "Cricut"
 
 @dataclass
 class Geometry:
-    polylines: list = field(default_factory=list)   # page inches
+    polylines: list = field(default_factory=list)  # page inches
     bbox: tuple = (0.0, 0.0, 0.0, 0.0)
     page_w: float = 0.0
     page_h: float = 0.0
@@ -57,6 +57,7 @@ def _is_layer(el):
 
 def inkex_group():
     import inkex
+
     return inkex.Group
 
 
@@ -73,23 +74,41 @@ def _in_layer(el, name):
     return False
 
 
+def _is_reserved_layer(el):
+    return _is_layer(el) and (_layer_label(el) or "").startswith(RESERVED_LAYER_PREFIX)
+
+
 def _walk(container):
     """Yield drawable objects, descending through layers but not groups.
 
-    Layers reserved for the tool (label starting with RESERVED_LAYER_PREFIX)
-    are skipped entirely - the preview must never cut itself.
+    Note: in inkex, Group subclasses ShapeElement - plain groups pass the
+    filter and land in the else-branch, where _flatten recurses into them
+    via superpath. Only layers are descended here; layers reserved for the
+    tool (label starting with RESERVED_LAYER_PREFIX) are skipped entirely -
+    the preview must never cut itself.
     """
     import inkex
+
     for child in container:
         if not isinstance(child, inkex.ShapeElement):
             continue
         if _is_layer(child):
-            if (_layer_label(child) or "").startswith(RESERVED_LAYER_PREFIX):
+            if _is_reserved_layer(child):
                 continue
             # items inside layer groups are separate objects
             yield from _walk(child)
         else:
             yield child
+
+
+def _in_reserved(el):
+    """True when el sits inside a tool-reserved layer (preview etc.)."""
+    n = el.getparent()
+    while n is not None:
+        if _is_reserved_layer(n):
+            return True
+        n = n.getparent()
+    return False
 
 
 def _topmost(selection):
@@ -119,16 +138,23 @@ def _page_scale(svg):
     vb_h = vb[3] or svg.viewport_height or 1.0
     ppux = (svg.viewport_width or vb_w) / vb_w
     ppuy = (svg.viewport_height or vb_h) / vb_h
-    return (ppux, ppuy, vb[0] or 0.0, vb[1] or 0.0,
-            (svg.viewport_width or vb_w) / 96.0,
-            (svg.viewport_height or vb_h) / 96.0)
+    return (
+        ppux,
+        ppuy,
+        vb[0] or 0.0,
+        vb[1] or 0.0,
+        (svg.viewport_width or vb_w) / 96.0,
+        (svg.viewport_height or vb_h) / 96.0,
+    )
 
 
 def _bezier(p0, c0, c1, p1, t):
     mt = 1.0 - t
     a, b, c, d = mt * mt * mt, 3 * mt * mt * t, 3 * mt * t * t, t * t * t
-    return (a * p0[0] + b * c0[0] + c * c1[0] + d * p1[0],
-            a * p0[1] + b * c0[1] + c * c1[1] + d * p1[1])
+    return (
+        a * p0[0] + b * c0[0] + c * c1[0] + d * p1[0],
+        a * p0[1] + b * c0[1] + c * c1[1] + d * p1[1],
+    )
 
 
 def _segments(p0, c0, c1, p1, tol):
@@ -150,7 +176,7 @@ def _decimate(points, min_seg):
         dy = p[1] - out[-1][1]
         if dx * dx + dy * dy >= min_seg * min_seg:
             out.append(p)
-    if len(out) > 1 and out[-1] != points[-1] and out[-1] != out[0]:
+    if len(out) > 1 and out[-1] != points[-1]:
         out.append(points[-1])
     return out
 
@@ -196,7 +222,7 @@ def _flatten(el, ppux, ppuy, vbx, vby, tol, min_seg):
 def _optimize(polylines, start=(4.0, 0.0)):
     """Nearest-neighbour ordering, flipping polylines to start at the near end."""
     if len(polylines) > 2000:
-        return polylines
+        return list(polylines)
     remaining = list(range(len(polylines)))
     out = []
     cx, cy = start
@@ -221,11 +247,18 @@ def _optimize(polylines, start=(4.0, 0.0)):
 
 
 # ----------------------------------------------------------------------- entry
-def extract(svg, selection=None, area="selection", layer=None,
-            tolerance=DEFAULT_TOLERANCE, order="optimize", min_segment=0.002):
+def extract(
+    svg,
+    selection=None,
+    area="selection",
+    layer=None,
+    tolerance=DEFAULT_TOLERANCE,
+    order="optimize",
+    min_segment=0.002,
+):
     """Build cut geometry.
 
-    area: "selection" | "page" | "all"
+    area: "selection" | "page" | "all" (alias of "page")
     layer: only objects inside the layer with this label (optional)
     order: "optimize" (shortest travel) | "document"
     """
@@ -243,8 +276,17 @@ def extract(svg, selection=None, area="selection", layer=None,
     objects = []
     if area == "selection":
         for el in chosen:
+            if _is_reserved_layer(el):
+                geom.warnings.append(
+                    "'%s' is an internal layer - its contents are never cut"
+                    % (_layer_label(el) or "")
+                )
+                continue
             if _is_layer(el):
                 objects.extend(_walk(el))
+            elif _in_reserved(el):
+                geom.warnings.append("selection sits on an internal layer - skipped")
+                continue
             else:
                 objects.append(el)
     else:
@@ -277,8 +319,7 @@ def extract(svg, selection=None, area="selection", layer=None,
             geom.objects += 1
 
     if text_seen:
-        geom.warnings.append(
-            "live text is not cut - run Path > Object to Path first")
+        geom.warnings.append("live text is not cut - run Path > Object to Path first")
 
     if order == "optimize":
         polys = _optimize(polys)
