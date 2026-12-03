@@ -43,18 +43,21 @@ SPEED = [
     bytes.fromhex("008300000096"),
 ]
 PARK = (4.0, 0.0)
-VECTORS_PER_FRAME = 13          # 13 * 9 + 2 header = 119 -> one 128-byte block
+VECTORS_PER_FRAME = 13          # what fits in one 128-byte encrypted block
 MAX_FRAME_ATTEMPTS = 300
 
-# Pacing keeps the machine's move FIFO nearly empty so that a Go press pauses
-# the cut within about a frame instead of after the whole buffer drains.
-PACING_START = 0.4              # seconds between frames
-PACING_HIGH = 120               # fifo free slots: machine is keeping up
-PACING_LOW = 24                 # fifo free slots: buffer is filling
+# The machine buffers whatever we stream and executes it at its own pace; the
+# 0x73 "progress" byte tracks the queued vector count (observed: +13 per
+# 13-vector frame, draining steadily during a pause). Streaming in small
+# frames and refilling only when the queue is nearly empty is what makes a
+# Go press pause the head within a couple of seconds - a deep queue would
+# keep cutting for tens of seconds.
+FRAME_VECTORS = 4               # vectors per 0x43 frame while streaming
+QUEUE_LOW = 2                   # refill the queue when it drains this far
 
 # --- interface bits ---
 BUTTON_GO = 0x02                # Go/Pause pressed (latched; cleared by 0x71)
-BUTTON_LOAD = 0x08              # Load/Eject pressed (verify with cricut_link.watch)
+BUTTON_LOAD = 0x04              # Load/Eject pressed (observed live, 5 s hold)
 LIGHT_MAT = 0x10                # mat loaded
 
 LIGHT_LOAD_BLINK = (0x46, 0x20)  # blinking load prompt / "done"
@@ -91,6 +94,7 @@ def park_frame() -> bytes:
 
 
 def chunk(entries, size=VECTORS_PER_FRAME):
+    """Batch entries into full frames (used by tools/tests, not by streaming)."""
     return [b"".join(entries[i:i + size]) for i in range(0, len(entries), size)]
 
 
@@ -184,6 +188,7 @@ class ExploreAir2(Printer):
                 if job.wait_go:
                     self._prompt("press Go to start")
                     self.clear_buttons()
+                    self._settle(2.0)
                     self.lights(*LIGHT_GO_BLINK)
                     if not self._wait(lambda st: st.go_pressed, "Go button"):
                         raise Cancelled("cancelled while waiting for Go")
@@ -221,9 +226,7 @@ class ExploreAir2(Printer):
             self._prompt("done - Go cuts the same job again, Load/Eject unloads")
             self.clear_buttons()
             self._settle(2.0)
-            action = self._wait(
-                lambda st: st.go_pressed or st.load_pressed,
-                "Go (repeat) or Load/Eject (unload)")
+            action = self._wait_press("Go (repeat) or Load/Eject (unload)")
             if action != "go":
                 self.unload()
                 result.unloaded = True
@@ -244,19 +247,25 @@ class ExploreAir2(Printer):
     def _prompt(self, text):
         self.log(text)
 
-    def _gap(self, delay):
-        """Wait between frames, honouring the buttons (pause = flow control)."""
-        deadline = time.monotonic() + delay
+    def _drain(self):
+        """Wait until the machine's move queue has nearly emptied.
+
+        The 0x73 progress byte is the queued vector count. Refilling only at
+        QUEUE_LOW keeps a Go press able to stop the head within a couple of
+        seconds; a deep queue would keep cutting for tens of seconds.
+
+        Returns None to proceed, or "unload" if the user ejected while paused.
+        """
         while not self.cancelled():
             _body, st = self._state_raw()
-            if st and st.go_pressed:
-                self.clear_buttons()
-                if self._pause() == "unload":
-                    return "unload"
-                deadline = time.monotonic() + delay
-            # Load/Eject while cutting is ignored, like Design Space
-            if time.monotonic() >= deadline:
-                return None
+            if st:
+                if st.go_pressed:
+                    self.clear_buttons()
+                    if self._pause() == "unload":
+                        return "unload"
+                elif st.progress <= QUEUE_LOW:
+                    return None
+                # Load/Eject while cutting is ignored, like Design Space
             time.sleep(self.poll)
         raise Cancelled()
 
@@ -276,6 +285,41 @@ class ExploreAir2(Printer):
                 misses = 0
             if st and cond(st):
                 return "go" if st.go_pressed else "load"
+            time.sleep(self.poll)
+        return None
+
+    def _wait_press(self, what):
+        """Wait for a Go or Load/Eject press, debounced.
+
+        Some machine states hold a button bit steady (e.g. Load lit after a
+        cut), so a press only counts once the bits have read zero at least
+        once - or after a grace period, so a stuck bit cannot hang the job.
+        """
+        self.log("waiting: %s" % what)
+        settled = False
+        grace = time.monotonic() + 6.0
+        misses = 0
+        while not self.cancelled():
+            body, st = self._state_raw()
+            if not body:
+                misses += 1
+                if misses % 25 == 0:
+                    try:
+                        self.session.machine_status(800)
+                    except Exception:
+                        pass
+            else:
+                misses = 0
+            if st:
+                if not settled:
+                    if not (st.buttons & (BUTTON_GO | BUTTON_LOAD)):
+                        settled = True
+                    elif time.monotonic() > grace:
+                        settled = True
+                elif st.go_pressed:
+                    return "go"
+                elif st.load_pressed:
+                    return "load"
             time.sleep(self.poll)
         return None
 
@@ -322,27 +366,27 @@ class ExploreAir2(Printer):
                   "OrientBlade", 3000)
         self._enc(OP_BEGINDRAW, b"\x00\x00\x00", "BeginDraw")
 
-        frames = chunk(vector_entries(job.polylines))
+        entries = vector_entries(job.polylines)
+        total = len(entries)
+        frames = (total + FRAME_VECTORS - 1) // FRAME_VECTORS
         last_fifo = -1
-        gap = PACING_START
-        for i, body in enumerate(frames, 1):
+        sent = 0
+        while sent < total:
             if self.cancelled():
                 raise Cancelled()
 
-            # The gap between frames is where a Go press becomes a pause.
-            if self._gap(gap) == "unload":
+            # Refill only when the queue has nearly drained - this is where a
+            # Go press becomes a fast pause instead of a long coast.
+            if self._drain() == "unload":
                 raise Unloaded()
 
+            take = min(FRAME_VECTORS, total - sent)
+            body = b"".join(entries[sent:sent + take])
             last_fifo = self._send_frame(
-                body, "MultiDrawVector %d/%d" % (i, len(frames)), last_fifo)
-            self.progress(i, len(frames))
-
-            # Adapt the pacing to how fast the machine drains its FIFO.
-            if last_fifo is not None and last_fifo >= 0:
-                if last_fifo >= PACING_HIGH:
-                    gap = max(0.05, gap * 0.7)
-                elif last_fifo <= PACING_LOW:
-                    gap = min(3.0, gap * 1.6)
+                body, "MultiDrawVector %d/%d" % (sent // FRAME_VECTORS + 1, frames),
+                last_fifo)
+            sent += take
+            self.progress(sent // FRAME_VECTORS, frames)
 
         self._enc(OP_ENDDRAW, b"\x00\x00\x00", "EndDraw")
 
@@ -352,7 +396,7 @@ class ExploreAir2(Printer):
             self._send_frame(park_frame(), "park", last_fifo)
             self._enc(OP_ENDDRAW, b"\x00\x00\x00", "EndDraw(park)")
 
-        self.log("job sent (%d frames)" % len(frames))
+        self.log("job sent (%d vectors in %d frames)" % (total, frames))
 
     def _settle(self, timeout=2.0):
         """Wait until the button bits read 0 (or timeout) so a stale latch or
