@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="htitle hdesc">
+  <title id="htitle">InkCutter: cut SVG artwork from Inkscape on a Cricut Explore Air 2</title>
+  <desc id="hdesc">A toolpath board: red cut paths in job order, blue dashed pen-up travel moves and the grey dashed 11.5 by 11.5 inch mat rectangle. The artwork is an ink drop with a comb of test strokes, plotted by the project's own cut-order optimizer starting at the park point (4.0, 0.0).</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .cutpath { fill: none; stroke: #ff5a52; stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 0; }}
+    .travel { fill: none; stroke: #4da3ff; stroke-width: 1.4; stroke-dasharray: 3.4 3.4; }}
+    #blade { display: none; }
+  </style>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #plot { animation: plot-fade 6.0s linear infinite; }
+      #trav1 { animation: v1 6.0s linear infinite; }
+      #cut2 { animation: d2 6.0s linear infinite; }
+      #trav3 { animation: v3 6.0s linear infinite; }
+      #cut4 { animation: d4 6.0s linear infinite; }
+      #trav5 { animation: v5 6.0s linear infinite; }
+      #cut6 { animation: d6 6.0s linear infinite; }
+      #trav7 { animation: v7 6.0s linear infinite; }
+      #cut8 { animation: d8 6.0s linear infinite; }
+      #trav9 { animation: v9 6.0s linear infinite; }
+      #cut10 { animation: d10 6.0s linear infinite; }
+      #trav11 { animation: v11 6.0s linear infinite; }
+      #cut12 { animation: d12 6.0s linear infinite; }
+      #trav13 { animation: v13 6.0s linear infinite; }
+      #cut14 { animation: d14 6.0s linear infinite; }
+      #trav15 { animation: v15 6.0s linear infinite; }
+      #cut16 { animation: d16 6.0s linear infinite; }
+      @keyframes v1 {0%,0.0%{opacity:0}1.0%,100%{opacity:1}}
+      @keyframes d2 {0%,3.5%{stroke-dashoffset:1}21.34%,100%{stroke-dashoffset:0}}
+      @keyframes v3 {0%,21.34%{opacity:0}22.34%,100%{opacity:1}}
+      @keyframes d4 {0%,25.27%{stroke-dashoffset:1}27.19%,100%{stroke-dashoffset:0}}
+      @keyframes v5 {0%,27.19%{opacity:0}28.19%,100%{opacity:1}}
+      @keyframes d6 {0%,27.73%{stroke-dashoffset:1}28.46%,100%{stroke-dashoffset:0}}
+      @keyframes v7 {0%,28.46%{opacity:0}29.46%,100%{opacity:1}}
+      @keyframes d8 {0%,33.66%{stroke-dashoffset:1}35.1%,100%{stroke-dashoffset:0}}
+      @keyframes v9 {0%,35.1%{opacity:0}36.1%,100%{opacity:1}}
+      @keyframes d10 {0%,35.89%{stroke-dashoffset:1}37.32%,100%{stroke-dashoffset:0}}
+      @keyframes v11 {0%,37.32%{opacity:0}38.32%,100%{opacity:1}}
+      @keyframes d12 {0%,38.11%{stroke-dashoffset:1}39.55%,100%{stroke-dashoffset:0}}
+      @keyframes v13 {0%,39.55%{opacity:0}40.55%,100%{opacity:1}}
+      @keyframes d14 {0%,40.34%{stroke-dashoffset:1}41.77%,100%{stroke-dashoffset:0}}
+      @keyframes v15 {0%,41.77%{opacity:0}42.77%,100%{opacity:1}}
+      @keyframes d16 {0%,42.56%{stroke-dashoffset:1}44.0%,100%{stroke-dashoffset:0}}
+      @keyframes plot-fade {0%,76.0%{opacity:1}86.0%,100%{opacity:0}}
+      @supports (offset-path: path("M 0 0")) {
+        #blade-static { display: none; }
+        #blade { display: block; offset-path: path("M 958 42 L 958 42 L 1002.62 85.35 L 1002.62 85.35 L 1004.42 87.52 L 1006.26 89.79 L 1008.15 92.16 L 1010.06 94.61 L 1011.98 97.15 L 1013.91 99.75 L 1015.84 102.42 L 1017.75 105.14 L 1019.62 107.91 L 1021.46 110.73 L 1023.25 113.57 L 1024.98 116.45 L 1026.63 119.34 L 1028.19 122.25 L 1029.66 125.16 L 1031.03 128.07 L 1032.27 130.97 L 1033.39 133.85 L 1034.36 136.7 L 1035.18 139.52 L 1035.84 142.3 L 1036.32 145.04 L 1036.62 147.72 L 1036.72 150.33 L 1036.61 152.88 L 1036.36 155.31 L 1038.95 161.34 L 1040.46 167.72 L 1040.86 174.27 L 1040.14 180.8 L 1038.31 187.1 L 1035.43 192.99 L 1031.58 198.31 L 1026.89 202.9 L 1021.48 206.61 L 1015.51 209.34 L 1009.16 211.01 L 1002.62 211.58 L 996.09 211.01 L 989.74 209.34 L 983.77 206.61 L 978.36 202.9 L 973.67 198.31 L 969.82 192.99 L 966.94 187.1 L 965.11 180.8 L 964.39 174.27 L 964.79 167.72 L 966.3 161.34 L 968.97 155.35 L 968.64 152.88 L 968.53 150.33 L 968.63 147.72 L 968.93 145.04 L 969.41 142.3 L 970.07 139.52 L 970.89 136.7 L 971.86 133.85 L 972.98 130.97 L 974.22 128.07 L 975.59 125.16 L 977.06 122.25 L 978.62 119.34 L 980.27 116.45 L 982 113.57 L 983.79 110.73 L 985.63 107.91 L 987.5 105.14 L 989.41 102.42 L 991.34 99.75 L 993.27 97.15 L 995.19 94.61 L 997.1 92.16 L 998.99 89.79 L 1000.83 87.52 L 1002.62 85.35 L 1002.62 85.35 L 977.99 150.7 L 977.99 150.7 L 976.85 151.55 L 975.77 152.47 L 974.75 153.45 L 973.79 154.49 L 972.89 155.6 L 972.07 156.75 L 971.32 157.95 L 970.64 159.2 L 970.04 160.49 L 969.53 161.81 L 969.09 163.16 L 968.74 164.53 L 968.48 165.93 L 968.3 167.33 L 968.21 168.75 L 968.21 170.17 L 968.29 171.58 L 968.47 172.99 L 968.73 174.39 L 969.07 175.76 L 969.5 177.11 L 970.01 178.44 L 970.6 179.73 L 971.27 180.97 L 971.27 180.97 L 978.84 174.95 L 978.84 174.95 L 978.66 174.44 L 978.51 173.92 L 978.39 173.39 L 978.29 172.86 L 978.22 172.32 L 978.17 171.78 L 978.15 171.24 L 978.15 170.7 L 978.18 170.15 L 978.23 169.61 L 978.31 169.08 L 978.42 168.55 L 978.55 168.02 L 978.7 167.5 L 978.88 166.99 L 979.08 166.48 L 979.31 165.99 L 979.56 165.51 L 979.83 165.04 L 980.13 164.59 L 980.44 164.14 L 980.78 163.72 L 981.13 163.31 L 981.51 162.92 L 981.51 162.92 L 974.58 254.92 L 974.58 254.92 L 974.58 280.42 L 974.58 280.42 L 988.6 280.42 L 988.6 280.42 L 988.6 254.92 L 988.6 254.92 L 1002.62 254.92 L 1002.62 254.92 L 1002.62 280.42 L 1002.62 280.42 L 1016.65 280.42 L 1016.65 280.42 L 1016.65 254.92 L 1016.65 254.92 L 1030.67 254.92 L 1030.67 254.92 L 1030.67 280.42"); offset-distance: 0%; offset-rotate: 0deg; animation: ride 6.0s linear infinite, peek 6.0s linear infinite; }
+        @keyframes ride {0%{offset-distance:0%}44.0%{offset-distance:100%}100%{offset-distance:100%}}
+        @keyframes peek {0%{opacity:0}2%,42.0%{opacity:1}46.0%,100%{opacity:0}}
+      }
+    }
+  </style>
+  <rect width="1200" height="380" rx="24" fill="#0d1117" stroke="#3d444d" stroke-width="1"/>
+  <g id="title-block">
+  <text class="mono" x="56" y="78" fill="#9198a1" font-size="19" letter-spacing="2">INKSCAPE + CRICUT · LOCAL WIRE PROTOCOL</text>
+  <text x="54" y="148" fill="#f0f6fc" font-size="64" font-weight="700" letter-spacing="-1">InkCutter</text>
+  <text x="56" y="196" fill="#c9d1d9" font-size="24">Cut SVG artwork from Inkscape directly on a</text>
+  <text x="56" y="228" fill="#c9d1d9" font-size="24">Cricut Explore Air 2. The page is the sheet.</text>
+  <text class="mono" x="56" y="272" fill="#9198a1" font-size="19" letter-spacing="1.5">NO DESIGN SPACE  ·  NO ACCOUNT  ·  NO CLOUD</text>
+  </g>
+  <g id="legend">
+    <line x1="56" y1="312" x2="98" y2="312" stroke="#ff5a52" stroke-width="2.2"/>
+  <text class="mono" x="108" y="318" fill="#9198a1" font-size="18">cut paths, job order</text>
+    <line x1="56" y1="342" x2="98" y2="342" stroke="#4da3ff" stroke-width="1.6" stroke-dasharray="3.4 3.4"/>
+  <text class="mono" x="108" y="348" fill="#9198a1" font-size="18">pen-up travel</text>
+  <text class="mono" x="300" y="348" fill="#9198a1" font-size="18">v0.3.0 · Explore Air 2 (HELIUM2)</text>
+  </g>
+  <g id="board">
+    <line x1="856" y1="42" x2="856" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="42" x2="1149.25" y2="42" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="881.5" y1="42" x2="881.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="67.5" x2="1149.25" y2="67.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="907" y1="42" x2="907" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="93" x2="1149.25" y2="93" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="932.5" y1="42" x2="932.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="118.5" x2="1149.25" y2="118.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="958" y1="42" x2="958" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="144" x2="1149.25" y2="144" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="983.5" y1="42" x2="983.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="169.5" x2="1149.25" y2="169.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1009" y1="42" x2="1009" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="195" x2="1149.25" y2="195" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1034.5" y1="42" x2="1034.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="220.5" x2="1149.25" y2="220.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1060" y1="42" x2="1060" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="246" x2="1149.25" y2="246" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1085.5" y1="42" x2="1085.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="271.5" x2="1149.25" y2="271.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1111" y1="42" x2="1111" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="297" x2="1149.25" y2="297" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="1136.5" y1="42" x2="1136.5" y2="335.25" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <line x1="856" y1="322.5" x2="1149.25" y2="322.5" stroke="#f0f6fc" stroke-opacity="0.05"/>
+    <rect x="856" y="42" width="293.25" height="293.25" fill="none" stroke="#818b98" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <g id="plot">
+      <path id="trav1" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 958 42 L 1002.62 85.35"/>
+      <path id="cut2" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 1002.62 85.35 L 1004.42 87.52 L 1006.26 89.79 L 1008.15 92.16 L 1010.06 94.61 L 1011.98 97.15 L 1013.91 99.75 L 1015.84 102.42 L 1017.75 105.14 L 1019.62 107.91 L 1021.46 110.73 L 1023.25 113.57 L 1024.98 116.45 L 1026.63 119.34 L 1028.19 122.25 L 1029.66 125.16 L 1031.03 128.07 L 1032.27 130.97 L 1033.39 133.85 L 1034.36 136.7 L 1035.18 139.52 L 1035.84 142.3 L 1036.32 145.04 L 1036.62 147.72 L 1036.72 150.33 L 1036.61 152.88 L 1036.36 155.31 L 1038.95 161.34 L 1040.46 167.72 L 1040.86 174.27 L 1040.14 180.8 L 1038.31 187.1 L 1035.43 192.99 L 1031.58 198.31 L 1026.89 202.9 L 1021.48 206.61 L 1015.51 209.34 L 1009.16 211.01 L 1002.62 211.58 L 996.09 211.01 L 989.74 209.34 L 983.77 206.61 L 978.36 202.9 L 973.67 198.31 L 969.82 192.99 L 966.94 187.1 L 965.11 180.8 L 964.39 174.27 L 964.79 167.72 L 966.3 161.34 L 968.97 155.35 L 968.64 152.88 L 968.53 150.33 L 968.63 147.72 L 968.93 145.04 L 969.41 142.3 L 970.07 139.52 L 970.89 136.7 L 971.86 133.85 L 972.98 130.97 L 974.22 128.07 L 975.59 125.16 L 977.06 122.25 L 978.62 119.34 L 980.27 116.45 L 982 113.57 L 983.79 110.73 L 985.63 107.91 L 987.5 105.14 L 989.41 102.42 L 991.34 99.75 L 993.27 97.15 L 995.19 94.61 L 997.1 92.16 L 998.99 89.79 L 1000.83 87.52 L 1002.62 85.35"/>
+      <path id="trav3" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 1002.62 85.35 L 977.99 150.7"/>
+      <path id="cut4" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 977.99 150.7 L 976.85 151.55 L 975.77 152.47 L 974.75 153.45 L 973.79 154.49 L 972.89 155.6 L 972.07 156.75 L 971.32 157.95 L 970.64 159.2 L 970.04 160.49 L 969.53 161.81 L 969.09 163.16 L 968.74 164.53 L 968.48 165.93 L 968.3 167.33 L 968.21 168.75 L 968.21 170.17 L 968.29 171.58 L 968.47 172.99 L 968.73 174.39 L 969.07 175.76 L 969.5 177.11 L 970.01 178.44 L 970.6 179.73 L 971.27 180.97"/>
+      <path id="trav5" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 971.27 180.97 L 978.84 174.95"/>
+      <path id="cut6" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 978.84 174.95 L 978.66 174.44 L 978.51 173.92 L 978.39 173.39 L 978.29 172.86 L 978.22 172.32 L 978.17 171.78 L 978.15 171.24 L 978.15 170.7 L 978.18 170.15 L 978.23 169.61 L 978.31 169.08 L 978.42 168.55 L 978.55 168.02 L 978.7 167.5 L 978.88 166.99 L 979.08 166.48 L 979.31 165.99 L 979.56 165.51 L 979.83 165.04 L 980.13 164.59 L 980.44 164.14 L 980.78 163.72 L 981.13 163.31 L 981.51 162.92"/>
+      <path id="trav7" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 981.51 162.92 L 974.58 254.92"/>
+      <path id="cut8" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 974.58 254.92 L 974.58 280.42"/>
+      <path id="trav9" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 974.58 280.42 L 988.6 280.42"/>
+      <path id="cut10" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 988.6 280.42 L 988.6 254.92"/>
+      <path id="trav11" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 988.6 254.92 L 1002.62 254.92"/>
+      <path id="cut12" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 1002.62 254.92 L 1002.62 280.42"/>
+      <path id="trav13" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 1002.62 280.42 L 1016.65 280.42"/>
+      <path id="cut14" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 1016.65 280.42 L 1016.65 254.92"/>
+      <path id="trav15" class="travel" fill="none" stroke="#4da3ff" stroke-width="1.4" stroke-dasharray="3.4 3.4" d="M 1016.65 254.92 L 1030.67 254.92"/>
+      <path id="cut16" class="cutpath" pathLength="1" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-dasharray="1" d="M 1030.67 254.92 L 1030.67 280.42"/>
+      <circle id="blade-static" cx="958" cy="42" r="5.5" fill="#f0f6fc"/>
+      <circle id="blade" cx="0" cy="0" r="5.5" fill="#f0f6fc"/>
+    </g>
+      <circle cx="958" cy="42" r="9.5" fill="none" stroke="#9198a1" stroke-width="1.4"/>
+    <text class="mono" x="944" y="74" fill="#9198a1" font-size="18">park (4.0, 0.0)</text>
+  </g>
+</svg>
