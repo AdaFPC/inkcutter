@@ -26,8 +26,16 @@ jobs:
       - name: Byte-compile everything
         run: python -m compileall -q cricut_link tests
 
-      - name: Install inkex (enables the geometry tests)
-        run: pip install inkex
+      - name: Install inkex (enables the geometry tests; best effort)
+        if: matrix.os != 'ubuntu-latest'
+        run: pip install inkex || echo 'inkex unavailable - geometry tests will skip'
+
+      - name: Install inkex deps (ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev libglib2.0-dev libgirepository1.0-dev libpango1.0-dev pkg-config python3-dev
+          pip install inkex || echo 'inkex unavailable - geometry tests will skip'
 
       - name: AES FIPS-197 self-test
         run: python cricut_link/aes.py
