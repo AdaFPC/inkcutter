@@ -20,6 +20,7 @@ machine and hands it the job. It knows nothing about SVG.
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from .drivers import bluetooth_mac, find_cricut_port, open_transport
@@ -33,8 +34,12 @@ def load_job(path):
         return json.load(fh)
 
 
-def run_job(job, log=print, progress=None, cancelled=None):
-    """Connect, handshake, cut. Returns a CutResult, raises on failure."""
+def run_job(job, log=print, progress=None, cancelled=None, control=None):
+    """Connect, handshake, cut. Returns a CutResult, raises on failure.
+
+    ``control`` is an optional callable returning a pending UI action
+    ('pause'/'resume'/'abort') or None - see cricut_link.control.
+    """
     polylines = job.get("polylines") or []
     if not polylines:
         raise ValueError("job has no polylines")
@@ -73,23 +78,42 @@ def run_job(job, log=print, progress=None, cancelled=None):
             log("driver: %s" % transport.name)
             session = Session(transport, log=log)
             printer = ExploreAir2(session, log=log, progress=progress,
-                                  cancelled=cancelled or (lambda: False))
+                                  cancelled=cancelled or (lambda: False),
+                                  control=control)
             result = printer.execute(cut_job)
     return result
 
 
 def main(job_path):
-    """Console entry point: run a job file and keep errors visible."""
+    """Console entry point: run a job file and keep errors visible.
+
+    Also writes <job>.status.json for the UI window and honours
+    <job>.control.json (pause/resume/abort) - the UI is optional; when the
+    files are absent everything degrades to the plain console flow.
+    """
+    from .control import ControlReader, StatusWriter, control_path_for, status_path_for
+
     job = load_job(job_path)
+    status = StatusWriter(status_path_for(job_path), job=os.path.basename(job_path))
+    control = ControlReader(control_path_for(job_path))
     started = time.time()
 
     def log(msg):
+        status.update(last_log=msg)
         print("[%7.2fs] %s" % (time.time() - started, msg), flush=True)
 
+    def progress(done, total):
+        status.update(frames_done=done, frames_total=total, phase="cutting")
+        if total > 1:
+            print("  frame %d/%d" % (done, total), flush=True)
+
+    def cancelled():
+        return control.read() == "abort"
+
     try:
-        result = run_job(job, log=log,
-                         progress=lambda d, t: print("  frame %d/%d" % (d, t), flush=True)
-                         if t > 1 else None)
+        result = run_job(job, log=log, progress=progress, cancelled=cancelled,
+                         control=control.read)
+        status.close(phase="done", result=str(result))
         print("\n%s" % ("Cut finished." if result.cuts else "Finished."))
         try:
             input("Press Enter to close.")
@@ -97,12 +121,15 @@ def main(job_path):
             pass
         return 0
     except (Unloaded, Cancelled):
+        status.close(phase="stopped", error="stopped")
         print("\nStopped.")
         return 130
     except KeyboardInterrupt:
+        status.close(phase="stopped", error="cancelled")
         print("\nCancelled.")
         return 130
     except Exception as exc:
+        status.close(phase="failed", error=str(exc))
         import traceback
         traceback.print_exc()
         print("\nERROR: %s" % exc)

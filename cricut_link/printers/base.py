@@ -47,12 +47,16 @@ class Printer(abc.ABC):
     name = "printer"
     machine_type = None
 
-    def __init__(self, session, log=None, progress=None, cancelled=None, poll_ms=0.12):
+    def __init__(self, session, log=None, progress=None, cancelled=None,
+                 poll_ms=0.12, control=None):
         self.session = session
         self.log = log or (lambda m: None)
         self.progress = progress or (lambda done, total: None)
         self.cancelled = cancelled or (lambda: False)
         self.poll = poll_ms
+        # control(): returns a pending action ('pause'/'resume'/'abort') or
+        # None - the UI window uses it to drive the job (issue #12)
+        self.control = control
 
     @abc.abstractmethod
     def execute(self, job: CutJob) -> CutResult:
