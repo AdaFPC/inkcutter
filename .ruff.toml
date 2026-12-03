@@ -1,0 +1,5 @@
+# Lint baseline for the stdlib-only toolchain (see .github/workflows/ci.yml).
+line-length = 100
+
+[lint]
+select = ["E", "F", "W"]

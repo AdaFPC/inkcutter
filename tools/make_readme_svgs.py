@@ -293,7 +293,8 @@ def _hero_svg() -> str:
         f"      #plot {{ animation: plot-fade {LOOP_S}s linear infinite; }}",
         *sel,
         *kf,
-        f"      @keyframes plot-fade {{0%,{HOLD_START}%{{opacity:1}}{HOLD_END}%,100%{{opacity:0}}}}",
+        f"      @keyframes plot-fade {{0%,{HOLD_START}%{{opacity:1}}"
+        f"{HOLD_END}%,100%{{opacity:0}}}}",
         '      @supports (offset-path: path("M 0 0")) {',
         "        #blade-static { display: none; }",
         blade,
@@ -451,7 +452,8 @@ def _arch_svg(theme: dict[str, str]) -> str:
         return "\n".join(
             [
                 f'    <rect x="{_n(x)}" y="{_n(y)}" width="{_n(w)}" height="{_n(h)}" rx="12"'
-                f' fill="{box}" stroke="{accent or border}" stroke-width="{1.8 if accent else 1.2}"/>',
+                f' fill="{box}" stroke="{accent or border}"'
+            f' stroke-width="{1.8 if accent else 1.2}"/>',
                 f'    <text x="{_n(x + 18)}" y="{_n(y + 36)}" fill="{fg}" font-size="21"'
                 f' font-weight="600">{title}</text>',
                 f'    <text class="mono" x="{_n(x + 18)}" y="{_n(y + 64)}" fill="{muted}"'
@@ -483,10 +485,12 @@ def _arch_svg(theme: dict[str, str]) -> str:
         " session - sits between printer and driver, over encrypted frames. The driver writes"
         " to the Explore Air 2 over Bluetooth SPP or USB CDC.</desc>",
         "  <defs>",
-        f'    <marker id="arr-m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7"'
-        f' markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="{muted}"/></marker>',
-        f'    <marker id="arr-w" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7"'
-        f' markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="{travel}"/></marker>',
+        f'    <marker id="arr-m" viewBox="0 0 10 10" refX="8.5" refY="5"'
+        ' markerWidth="7" markerHeight="7" orient="auto">'
+        f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{muted}"/></marker>',
+        f'    <marker id="arr-w" viewBox="0 0 10 10" refX="8.5" refY="5"'
+        ' markerWidth="7" markerHeight="7" orient="auto">'
+        f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{travel}"/></marker>',
         "  </defs>",
         f"  <style>text {{ font-family: {SANS}; }} .mono {{ font-family: {MONO}; }}</style>",
         '  <g id="layers">',
@@ -585,7 +589,8 @@ def _ritual_svg(theme: dict[str, str]) -> str:
         return "\n".join(
             [
                 f'    <rect x="{_n(x)}" y="{_n(y)}" width="{_n(w)}" height="{h}" rx="12"'
-                f' fill="{box}" stroke="{travel if hot else border}" stroke-width="{2 if hot else 1.2}"/>',
+                f' fill="{box}" stroke="{travel if hot else border}"'
+            f' stroke-width="{2 if hot else 1.2}"/>',
                 f'    <text x="{_n(x + w / 2)}" y="{_n(y + 36)}" text-anchor="middle" fill="{fg}"'
                 f' font-size="21" font-weight="600">{title}</text>',
                 f'    <text class="mono" x="{_n(x + w / 2)}" y="{_n(y + 62)}" text-anchor="middle"'
@@ -634,10 +639,12 @@ def _ritual_svg(theme: dict[str, str]) -> str:
         " last vector lands the machine blinks Load/Eject; Go repeats the same cut, and"
         " Load/Eject ejects the mat.</desc>",
         "  <defs>",
-        f'    <marker id="rarr-m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7"'
-        f' markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="{muted}"/></marker>',
-        f'    <marker id="rarr-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7"'
-        f' markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="{travel}"/></marker>',
+        f'    <marker id="rarr-m" viewBox="0 0 10 10" refX="8.5" refY="5"'
+        ' markerWidth="7" markerHeight="7" orient="auto">'
+        f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{muted}"/></marker>',
+        f'    <marker id="rarr-t" viewBox="0 0 10 10" refX="8.5" refY="5"'
+        ' markerWidth="7" markerHeight="7" orient="auto">'
+        f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{travel}"/></marker>',
         f'    <marker id="rarr-c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7"'
         f' markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="{cut}"/></marker>',
         "  </defs>",
