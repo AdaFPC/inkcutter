@@ -129,6 +129,8 @@ class CricutCut(inkex.EffectExtension):
         summary = _summary(geom, opts.mat, opts.offset, geom.warnings)
 
         if opts.dryrun:
+            from cricut_link.preview import add_preview_layer
+            add_preview_layer(self.svg, geom, offset=opts.offset, mat=opts.mat)
             _msg(summary, 0x40)
             return
 
