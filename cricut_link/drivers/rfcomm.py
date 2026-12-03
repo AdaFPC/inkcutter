@@ -8,12 +8,14 @@ This mirrors what Design Space's `bluetooth_serial_transport` does.
 """
 
 import ctypes
+import sys
 import time
 from ctypes import wintypes
 
 from .base import Transport
 
-ws2 = ctypes.WinDLL("Ws2_32", use_last_error=True)
+if sys.platform == "win32":
+    ws2 = ctypes.WinDLL("Ws2_32", use_last_error=True)
 
 AF_BTH = 32
 SOCK_STREAM = 1
@@ -48,23 +50,24 @@ class WSADATA(ctypes.Structure):
     ]
 
 
-ws2.WSAStartup.argtypes = [wintypes.WORD, ctypes.POINTER(WSADATA)]
-ws2.WSACleanup.restype = ctypes.c_int
-ws2.socket.restype = ctypes.c_size_t
-ws2.socket.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
-ws2.connect.restype = ctypes.c_int
-ws2.connect.argtypes = [ctypes.c_size_t, ctypes.POINTER(SOCKADDR_BTH), ctypes.c_int]
-ws2.send.restype = ctypes.c_int
-ws2.send.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
-ws2.recv.restype = ctypes.c_int
-ws2.recv.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
-ws2.closesocket.argtypes = [ctypes.c_size_t]
-ws2.setsockopt.restype = ctypes.c_int
-ws2.setsockopt.argtypes = [ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
-                           ctypes.c_void_p, ctypes.c_int]
-ws2.shutdown.restype = ctypes.c_int
-ws2.shutdown.argtypes = [ctypes.c_size_t, ctypes.c_int]
-ws2.WSAGetLastError.restype = ctypes.c_int
+if sys.platform == "win32":
+    ws2.WSAStartup.argtypes = [wintypes.WORD, ctypes.POINTER(WSADATA)]
+    ws2.WSACleanup.restype = ctypes.c_int
+    ws2.socket.restype = ctypes.c_size_t
+    ws2.socket.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    ws2.connect.restype = ctypes.c_int
+    ws2.connect.argtypes = [ctypes.c_size_t, ctypes.POINTER(SOCKADDR_BTH), ctypes.c_int]
+    ws2.send.restype = ctypes.c_int
+    ws2.send.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+    ws2.recv.restype = ctypes.c_int
+    ws2.recv.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+    ws2.closesocket.argtypes = [ctypes.c_size_t]
+    ws2.setsockopt.restype = ctypes.c_int
+    ws2.setsockopt.argtypes = [ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_void_p, ctypes.c_int]
+    ws2.shutdown.restype = ctypes.c_int
+    ws2.shutdown.argtypes = [ctypes.c_size_t, ctypes.c_int]
+    ws2.WSAGetLastError.restype = ctypes.c_int
 
 _wsa_started = False
 
@@ -86,9 +89,13 @@ def mac_to_addr(mac: str) -> int:
 
 
 class RfcommTransport(Transport):
-    """RFCOMM (SPP) to a MAC, channel 6 by default."""
+    """RFCOMM (SPP) to a MAC, channel 6 by default (Windows)."""
 
     def __init__(self, mac: str, channel: int = 6, timeout_ms: int = 8000):
+        if sys.platform != "win32":
+            raise NotImplementedError(
+                "RFCOMM on this platform is tracked in issue #18 - use the "
+                "Bluetooth COM port, or plug in USB.")
         _ensure_wsa()
         self.mac = mac.upper()
         self.channel = channel
