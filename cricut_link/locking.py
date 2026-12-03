@@ -60,6 +60,9 @@ def _pid_alive(pid):
     if pid == os.getpid():
         return True
     try:
+        if os.name == "posix":
+            os.kill(pid, 0)                   # signal 0 = existence check
+            return True
         import ctypes
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         STILL_ACTIVE = 259
@@ -74,6 +77,10 @@ def _pid_alive(pid):
             return True                       # cannot tell; assume alive
         finally:
             kernel32.CloseHandle(handle)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True                           # exists but not ours to signal
     except Exception:
         return True                           # cannot tell; assume alive
 
