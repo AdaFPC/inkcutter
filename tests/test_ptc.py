@@ -8,7 +8,12 @@ import unittest
 sys.path.insert(0, r"C:\Program Files\Inkscape\share\inkscape\extensions")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import inkex                                                    # noqa: E402
+try:
+    import inkex                                                # noqa: F401
+    HAVE_INKEX = True
+except ImportError:                                             # pragma: no cover
+    HAVE_INKEX = False
+
 from cricut_link.geometry import extract                        # noqa: E402
 from cricut_link.ptc import (NestError, build_pair, nest,       # noqa: E402
                              ruler_segments)
@@ -52,6 +57,7 @@ class NestTest(unittest.TestCase):
         self.assertEqual(len(segs), 12)      # main line + 11 ticks
 
 
+@unittest.skipUnless(HAVE_INKEX, "inkex not available")
 class BuildPairTest(unittest.TestCase):
     def setUp(self):
         fd, self.src = tempfile.mkstemp(suffix=".svg")
