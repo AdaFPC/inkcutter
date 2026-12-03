@@ -23,6 +23,7 @@ import json
 import time
 
 from .drivers import bluetooth_mac, find_cricut_port, open_transport
+from .locking import machine_lock, resolve_machine_key
 from .printers import Cancelled, CutJob, CutResult, ExploreAir2, Unloaded
 from .wire import Session
 
@@ -64,12 +65,16 @@ def run_job(job, log=print, progress=None, cancelled=None):
             "then check `python -m cricut_link.probe list`."
         )
 
-    with open_transport(port) as transport:
-        log("driver: %s" % transport.name)
-        session = Session(transport, log=log)
-        printer = ExploreAir2(session, log=log, progress=progress,
-                              cancelled=cancelled or (lambda: False))
-        result = printer.execute(cut_job)
+    # One choke point for the per-machine lock: plugin, CLI, context menu,
+    # MCP and watch folder all end up here.
+    key = resolve_machine_key(port)
+    with machine_lock(key, log=log):
+        with open_transport(port) as transport:
+            log("driver: %s" % transport.name)
+            session = Session(transport, log=log)
+            printer = ExploreAir2(session, log=log, progress=progress,
+                                  cancelled=cancelled or (lambda: False))
+            result = printer.execute(cut_job)
     return result
 
 
