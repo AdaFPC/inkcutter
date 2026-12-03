@@ -75,6 +75,9 @@ Restart Inkscape; the extension appears under **Extensions > Cricut > Cricut Cut
 Manual install: copy `inkscape\*.inx`, `inkscape\*.py` and the `cricut_link`
 folder into `%APPDATA%\inkscape\extensions\cricut_cut\`.
 
+New to this? **docs/setup.md** walks through pairing, the first cut, the
+dial/material mapping and every failure message the tool can emit.
+
 Requirements: Windows 10/11, Inkscape 1.2+ (developed on 1.4.3), a paired
 Explore Air 2 or a USB cable. No Python packages - the tool runs on Inkscape's
 bundled interpreter with stdlib only.
