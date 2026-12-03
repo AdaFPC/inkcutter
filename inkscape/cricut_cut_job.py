@@ -1,14 +1,15 @@
 """Run one cut job in a console window (spawned by the Inkscape extension).
 
-    python cricut_cut_job.py <job.json>
+python cricut_cut_job.py <job.json>
 """
 
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+for _p in (HERE, os.path.dirname(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from cricut_link.runner import main  # noqa: E402
 

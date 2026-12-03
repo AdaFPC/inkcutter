@@ -24,6 +24,7 @@ def _ensure_inkex():
     """Inkscape puts inkex on PYTHONPATH; add it for direct/CLI runs."""
     try:
         import inkex  # noqa: F401
+
         return
     except ImportError:
         pass
@@ -41,7 +42,14 @@ _ensure_inkex()
 
 import inkex  # noqa: E402
 
-from cricut_link.geometry import MAT_SIZES, extract  # noqa: E402
+from cricut_link.geometry import extract  # noqa: E402
+
+
+def _win_flags(flag):
+    """creationflags as a kwarg dict - nonzero flags raise ValueError if
+    passed on POSIX, where the plain Popen defaults are what we want."""
+    return {"creationflags": flag} if sys.platform == "win32" else {}
+
 
 TITLE = "Cricut Cut"
 
@@ -53,6 +61,7 @@ def _msg(text, flags=0x40):
         return
     try:
         import ctypes
+
         ctypes.windll.user32.MessageBoxW(None, text, TITLE, flags)
     except Exception:
         print(text, file=sys.stderr)
@@ -62,13 +71,11 @@ def _summary(geom, mat, offset, warnings):
     x0, y0, x1, y1 = geom.bbox
     lines = [
         "%d objects, %d contours, %d points"
-        % (geom.objects, len(geom.polylines),
-           sum(len(p) for p in geom.polylines)),
+        % (geom.objects, len(geom.polylines), sum(len(p) for p in geom.polylines)),
         "page     %.2f x %.2f in" % (geom.page_w, geom.page_h),
         "artwork  x %.3f..%.3f  y %.3f..%.3f in" % (x0, x1, y0, y1),
         "size     %.3f x %.3f in" % (x1 - x0, y1 - y0),
-        "mat      %s, artwork %s"
-        % (mat, "fits" if geom.fits(mat) else "DOES NOT FIT"),
+        "mat      %s, artwork %s" % (mat, "fits" if geom.fits(mat) else "DOES NOT FIT"),
         "machine  x %.3f..%.3f  y %.3f..%.3f in"
         % (x0 + offset, x1 + offset, y0 + offset, y1 + offset),
     ]
@@ -132,6 +139,7 @@ class CricutCut(inkex.EffectExtension):
 
         if opts.dryrun:
             from cricut_link.preview import add_preview_layer
+
             add_preview_layer(self.svg, geom, offset=opts.offset, mat=opts.mat)
             _msg(summary, 0x40)
             return
@@ -150,7 +158,9 @@ class CricutCut(inkex.EffectExtension):
             "summary": summary,
             "warnings": geom.warnings,
         }
-        job_path = os.path.join(_job_dir(), "job-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
+        job_path = os.path.join(
+            _job_dir(), "job-%s.json" % time.strftime("%Y%m%d-%H%M%S")
+        )
         with open(job_path, "w", encoding="utf-8") as fh:
             json.dump(job, fh)
 
@@ -159,35 +169,42 @@ class CricutCut(inkex.EffectExtension):
                 self._spawn(job_path)
                 return
             except Exception as exc:
-                print("background launch failed (%s); running here" % exc, file=sys.stderr)
+                print(
+                    "background launch failed (%s); running here" % exc, file=sys.stderr
+                )
 
         self._run_foreground(job)
 
     def _spawn(self, job_path):
         python_dir = os.path.dirname(sys.executable or "python")
         pythonw = os.path.join(python_dir, "pythonw.exe")
-        windowless = pythonw if os.path.exists(pythonw) else (sys.executable or "python")
+        windowless = (
+            pythonw if os.path.exists(pythonw) else (sys.executable or "python")
+        )
         script = os.path.join(HERE, "cricut_cut_job.py")
 
         if self.options.console:
             # debug mode: visible console with the full log
             python = windowless
             if python.lower().endswith("pythonw.exe"):
-                python = python[:-len("pythonw.exe")] + "python.exe"
-            subprocess.Popen([python, script, job_path], cwd=HERE,
-                             creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+                python = python[: -len("pythonw.exe")] + "python.exe"
+            subprocess.Popen(
+                [python, script, job_path], cwd=HERE, **_win_flags(0x00000010)
+            )  # CREATE_NEW_CONSOLE
             return
 
         # default: no console - the job writes a status file and a small
         # window (cricut_link/ui.py) shows progress and pause/abort
-        subprocess.Popen([windowless, script, job_path], cwd=HERE,
-                         creationflags=0x08000000)      # CREATE_NO_WINDOW
+        subprocess.Popen(
+            [windowless, script, job_path], cwd=HERE, **_win_flags(0x08000000)
+        )  # CREATE_NO_WINDOW
         ui_script = os.path.join(HERE, "cricut_link", "ui.py")
         if not os.path.exists(ui_script):
             ui_script = os.path.join(os.path.dirname(HERE), "cricut_link", "ui.py")
         if os.path.exists(ui_script):
-            subprocess.Popen([windowless, ui_script, job_path], cwd=HERE,
-                             creationflags=0x08000000)
+            subprocess.Popen(
+                [windowless, ui_script, job_path], cwd=HERE, **_win_flags(0x08000000)
+            )
 
     def _run_foreground(self, job):
         from cricut_link.runner import run_job
