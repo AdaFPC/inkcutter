@@ -34,11 +34,14 @@ def load_job(path):
         return json.load(fh)
 
 
-def run_job(job, log=print, progress=None, cancelled=None, control=None):
+def run_job(job, log=print, progress=None, cancelled=None, control=None,
+            position_cb=None):
     """Connect, handshake, cut. Returns a CutResult, raises on failure.
 
     ``control`` is an optional callable returning a pending UI action
     ('pause'/'resume'/'abort') or None - see cricut_link.control.
+    ``position_cb(x, y)`` receives live head samples (machine inches) when the
+    caller wants them (CricutCam, job["cam"]).
     """
     polylines = job.get("polylines") or []
     if not polylines:
@@ -79,7 +82,7 @@ def run_job(job, log=print, progress=None, cancelled=None, control=None):
             session = Session(transport, log=log)
             printer = ExploreAir2(session, log=log, progress=progress,
                                   cancelled=cancelled or (lambda: False),
-                                  control=control)
+                                  control=control, position_cb=position_cb)
             result = printer.execute(cut_job)
     return result
 
@@ -110,9 +113,13 @@ def main(job_path):
     def cancelled():
         return control.read() == "abort"
 
+    position_cb = None
+    if job.get("cam"):
+        position_cb = lambda x, y: status.update(x=round(x, 4), y=round(y, 4))
+
     try:
         result = run_job(job, log=log, progress=progress, cancelled=cancelled,
-                         control=control.read)
+                         control=control.read, position_cb=position_cb)
         status.close(phase="done", result=str(result))
         print("\n%s" % ("Cut finished." if result.cuts else "Finished."))
         try:
