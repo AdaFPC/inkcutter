@@ -91,7 +91,24 @@ bundled interpreter with stdlib only.
 Cut paths are centrelines: single-stroke lines for score/pen work, closed
 outlines for cuts. Convert live text with **Path > Object to Path** first.
 Use **Preview only** to check geometry, mat fit and offsets without touching
-the machine.
+the machine - it also draws a locked **Cricut preview** layer on the canvas
+(red cut paths in job order, blue dashed travel, grey mat rectangle). The
+preview layer is never cut.
+
+## Beyond Inkscape
+
+* **Explorer context menu** - right-click any `.svg` for *Cricut: preview cut*
+  or *Cricut: cut now*:
+  `tools\install_context_menu.ps1` (pressure via `CRICUT_DEFAULT_PRESSURE`)
+* **MCP server for agents** - OpenCode/Claude can list machines, preview SVGs
+  and (confirm-gated) cut: `cricut_link/mcp_server.py`, stdlib-only JSON-RPC
+  over stdio; config snippet in the module docstring
+* **Weeding outlines** - offset outlines + weeding box for vinyl:
+  `python -m cricut_link.weed drawing.svg`
+* **Material presets** - the dial wheel maps to pressures in
+  `cricut_link/presets/explore_air2.json`; edit to taste
+* **Virtual Cricut** - a simulated machine for tests and demos:
+  `--port virtual` works anywhere a port is accepted
 
 ## Command line
 
@@ -113,14 +130,22 @@ prints every machine-state change - how the button bits were mapped.
 cricut_link/            the core (only geometry.py imports inkex)
   aes.py                pure-Python AES-256 ECB (FIPS-197 self-test)
   wire.py               framing, KEK, NewAES session
-  drivers/              base.py, serial.py, rfcomm.py, discovery.py
+  drivers/              base.py, serial.py, rfcomm.py, virtual.py, discovery.py
   printers/             base.py (CutJob/CutResult), explore_air2.py
   geometry.py           SVG -> polylines
+  preview.py            canvas toolpath preview layer
+  weed.py               weeding outline generator
+  materials.py          material presets loader (presets/*.json)
+  locking.py            per-machine job lock (every spawn point)
+  mcp_server.py         MCP stdio server for agents
+  shell.py              Explorer context-menu entry point
   runner.py             job dict -> driver + printer
   probe.py diag.py watch.py testcut.py
 inkscape/               the Inkscape extension (.inx + effect + job console)
-tools/                  install script
+tools/                  install scripts (extension, context menu)
+presets/                material presets (see cricut_link/presets)
 docs/protocol.md        the wire protocol, verified against hardware
+tests/                  56 tests, no hardware needed (virtual Cricut)
 ```
 
 ## Roadmap
