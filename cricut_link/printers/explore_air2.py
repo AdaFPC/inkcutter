@@ -121,6 +121,7 @@ class MachineState:
 class ExploreAir2(Printer):
     name = "Cricut Explore Air 2"
     machine_type = wire.MACHINE_TYPE_HELIUM2
+    preset_name = "explore_air2"
 
     def __init__(self, session, **kw):
         super().__init__(session, **kw)
@@ -166,6 +167,20 @@ class ExploreAir2(Printer):
             self.session.unload_mat()
         except Exception as exc:
             self.log("unload failed: %s" % exc)
+
+    def dial_material(self):
+        """(pressure, label, passes) for the current dial position, or None."""
+        try:
+            from .. import materials
+            data = materials.load(self.preset_name)
+            dial = self.session.dial()
+            if dial is None:
+                return None
+            return (materials.pressure_for_dial(data, dial),
+                    materials.label_for_dial(data, dial),
+                    materials.passes_for_dial(data, dial))
+        except Exception:
+            return None
 
     # ------------------------------------------------------------------ ritual
     def execute(self, job: CutJob) -> CutResult:
