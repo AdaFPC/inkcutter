@@ -38,10 +38,10 @@ def main(port=None, interval=0.1):
     if not pref:
         raise SystemExit("no Cricut found; pass a port or MAC")
     transport = open_transport(pref)
-    print("watching %s - press Ctrl+C to stop" % transport.name)
-    session = Session(transport)
-    last = None
     try:
+        print("watching %s - press Ctrl+C to stop" % transport.name)
+        session = Session(transport)
+        last = None
         while True:
             try:
                 body = session.interface_state()
@@ -56,6 +56,8 @@ def main(port=None, interval=0.1):
     except KeyboardInterrupt:
         print("\nbye")
         return 0
+    finally:
+        transport.close()          # every exit path releases the port
 
 
 if __name__ == "__main__":
